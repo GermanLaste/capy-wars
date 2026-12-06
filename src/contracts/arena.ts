@@ -1,0 +1,22 @@
+import { z } from 'zod'
+
+export const commandSchema = z.object({
+  alias: z.string().trim().min(1).max(24).regex(/^[\p{L}\p{N}_ -]+$/u),
+  command: z.enum(['!capi', '!ganso'])
+})
+export type Team = 'capi' | 'ganso'
+export type Phase = 'preparar' | 'disputar' | 'celebrar'
+export type Role = 'guardian' | 'runner' | 'skirmisher'
+export type Unit = {
+  id: string, alias: string, team: Team, role: Role, npc: boolean, x: number, y: number,
+  born: number, downUntil: number, health: number, carrying: boolean, facing: number
+}
+export type Pair = Record<Team, number>
+export type Snapshot = {
+  seq: number, roundId: number, phase: Phase, left: number, time: number, paused: boolean,
+  score: Pair, oranges: Pair, boost: Pair, control: Team | null, winner: Team | 'empate' | null,
+  units: Unit[], log: { id: number, text: string, team?: Team }[], waiting: number
+}
+export const names = { capi: 'Capibaras', ganso: 'Gansos' }
+export const spawnY = { capi: 477, ganso: 178 }
+export const center = { x: 182, y: 327 }

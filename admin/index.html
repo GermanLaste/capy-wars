@@ -1,0 +1,15 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f7f5ea"><title>CAPY WARS · Panel del estanque</title><link rel="icon" href="/capi-guardian.png"></head>
+<body><header class="topbar"><div class="wrap bar"><a href="/admin" class="brand"><img src="/capi-guardian.png" alt="">CAPY WARS</a><span class="connection" id="connection">Conectando</span><a class="external" href="/overlay" target="_blank" rel="noopener">Abrir juego <span aria-hidden="true">↗</span></a></div></header>
+<main class="wrap"><div class="page-title"><div><p class="eyebrow">SIMULADOR LOCAL</p><h1>Panel del estanque</h1></div><button class="quiet" id="pause" disabled>Pausar ronda</button></div>
+<div class="layout"><section class="preview"><div class="preview-title"><h2>Vista del juego</h2><span>9:16</span></div><div class="preview-stage"><iframe title="Partida en tiempo real" src="/overlay"></iframe></div></section>
+<div class="tools"><section class="card command"><h2>Probá un comando</h2><p class="sub">Elegí un bando para ver a tu personaje entrar al estanque.</p>
+<form id="join"><label for="alias">Nombre del espectador</label><input id="alias" autocomplete="off" maxlength="24" value="Visitante" required>
+<div class="teams" role="group" aria-label="Elegir comando"><button type="button" class="pick selected" data-command="!capi" aria-pressed="true"><img src="/capi-guardian.png" alt=""><span>Capibaras<code>!capi</code></span></button>
+<button type="button" class="pick" data-command="!ganso" aria-pressed="false"><img src="/ganso-guardian.png" alt=""><span>Gansos<code>!ganso</code></span></button></div>
+<label for="cmd">Comando de chat</label><div class="send"><input id="cmd" value="!capi" autocomplete="off" spellcheck="false" required><button class="primary" id="submit" disabled>Enviar <span aria-hidden="true">↗</span></button></div>
+<p class="feedback" role="status" id="feedback">Listo para simular tu primer mensaje.</p></form></section>
+<section class="card session"><div class="section-head"><h2>Ronda <span id="round">—</span></h2><span id="round-phase" class="pill">En espera</span></div>
+<div class="metrics"><div><strong id="people">0</strong><span>Participantes</span></div><div><strong id="timer">—</strong><span>Tiempo de fase</span></div><div><strong id="score">0 : 0</strong><span>Puntos C / G</span></div></div>
+<button id="crowd" class="crowd" disabled>Simular 50 espectadores <span aria-hidden="true">＋</span></button></section>
+<section class="card activity"><h2>Actividad reciente</h2><ol id="log" aria-label="Registro de eventos"></ol></section></div></div>
+</main><script type="module" src="/src/admin/main.ts"></script></body></html>

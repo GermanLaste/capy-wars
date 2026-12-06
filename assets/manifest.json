@@ -1,0 +1,83 @@
+[
+  {
+    "id": "arena.pond",
+    "file": "pond.png",
+    "w": 1080,
+    "h": 1920,
+    "alpha": false,
+    "source": "scripts/assets.mjs",
+    "seed": 9727
+  },
+  {
+    "id": "unit.capi.guardian",
+    "file": "capi-guardian.png",
+    "w": 256,
+    "h": 256,
+    "alpha": true,
+    "anchor": [
+      0.5,
+      0.78
+    ],
+    "source": "scripts/assets.mjs"
+  },
+  {
+    "id": "unit.capi.runner",
+    "file": "capi-runner.png",
+    "w": 256,
+    "h": 256,
+    "alpha": true,
+    "anchor": [
+      0.5,
+      0.78
+    ],
+    "source": "scripts/assets.mjs"
+  },
+  {
+    "id": "unit.capi.skirmisher",
+    "file": "capi-skirmisher.png",
+    "w": 256,
+    "h": 256,
+    "alpha": true,
+    "anchor": [
+      0.5,
+      0.78
+    ],
+    "source": "scripts/assets.mjs"
+  },
+  {
+    "id": "unit.ganso.guardian",
+    "file": "ganso-guardian.png",
+    "w": 256,
+    "h": 256,
+    "alpha": true,
+    "anchor": [
+      0.5,
+      0.78
+    ],
+    "source": "scripts/assets.mjs"
+  },
+  {
+    "id": "unit.ganso.runner",
+    "file": "ganso-runner.png",
+    "w": 256,
+    "h": 256,
+    "alpha": true,
+    "anchor": [
+      0.5,
+      0.78
+    ],
+    "source": "scripts/assets.mjs"
+  },
+  {
+    "id": "unit.ganso.skirmisher",
+    "file": "ganso-skirmisher.png",
+    "w": 256,
+    "h": 256,
+    "alpha": true,
+    "anchor": [
+      0.5,
+      0.78
+    ],
+    "source": "scripts/assets.mjs"
+  }
+]

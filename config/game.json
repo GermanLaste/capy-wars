@@ -1,0 +1,11 @@
+{
+  "preparation": 10,
+  "battle": 100,
+  "celebration": 10,
+  "tickHz": 20,
+  "snapshotHz": 10,
+  "respawnSeconds": 5,
+  "reinforcementSeconds": 7,
+  "seed": 571,
+  "simulatorSize": 50
+}
