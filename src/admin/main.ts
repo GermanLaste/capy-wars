@@ -6,6 +6,8 @@ const input=(id:string)=>el(id) as HTMLInputElement
 let token='', online=false, busy=false, state:Snapshot|undefined
 function feedback(text:string,error=false){el('feedback').textContent=text;el('feedback').classList.toggle('error',error)}
 function buttons(){
+  (el('rain') as HTMLButtonElement).disabled = !online || !token || busy || !!state?.paused ||
+    state?.phase !== 'disputar' || state.rain?.phase !== 'scheduled'
   for(const id of ['pause','crowd','submit'])
     (el(id) as HTMLButtonElement).disabled=!online || !token || busy || (id!=='pause' && !!state?.paused)
 }
@@ -39,6 +41,7 @@ input('cmd').oninput=select
 el('join').onsubmit=e=>{e.preventDefault();void send('command',{alias:input('alias').value.trim(), command:input('cmd').value.trim().toLowerCase()})}
 el('pause').onclick=()=>void send('control',{action:state?.paused?'resume':'pause'})
 el('crowd').onclick=()=>void send('control',{action:'crowd'})
+el('rain').onclick=()=>void send('control',{action:'rain'})
 let logId=-1
 connect(s=>{
   state=s;el('round').textContent=String(s.roundId).padStart(2,'0')

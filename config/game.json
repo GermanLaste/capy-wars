@@ -7,5 +7,8 @@
   "respawnSeconds": 5,
   "reinforcementSeconds": 7,
   "seed": 571,
-  "simulatorSize": 50
+  "simulatorSize": 50,
+  "rainAtBattleSecond": 30,
+  "rainDuration": 12,
+  "rainWarning": 3
 }

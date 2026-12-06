@@ -1,4 +1,7 @@
 [
+  { "id": "ui.capi", "file": "capi-portrait.png", "w": 192, "h": 192, "alpha": true, "source": "scripts/portraits.mjs" },
+  { "id": "ui.ganso", "file": "ganso-portrait.png", "w": 192, "h": 192, "alpha": true, "source": "scripts/portraits.mjs" },
+  { "id": "ui.orange", "file": "orange-portrait.png", "w": 192, "h": 192, "alpha": true, "source": "scripts/portraits.mjs" },
   {
     "id": "arena.pond",
     "file": "pond.png",

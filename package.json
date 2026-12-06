@@ -1,6 +1,6 @@
 {
   "name": "capy-wars",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -10,6 +10,7 @@
     "prestart": "npm run build",
     "start": "tsx src/server/main.ts",
     "test": "vitest run",
+    "test:visual": "node scripts/check-visuals.mjs",
     "doctor": "node scripts/doctor.mjs"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "@napi-rs/canvas": "^0.1.80",
     "@types/node": "^20.19.0",
     "@types/ws": "^8.18.0",
+    "playwright-core": "1.58.2",
     "tsx": "^4.20.0",
     "typescript": "~5.9.3",
     "vite": "^6.4.1",

@@ -34,9 +34,13 @@ app.post('/api/command', async (req,res) => {
   return round.join(alias, command === '!capi' ? 'capi' : 'ganso')
 })
 app.post('/api/control', async (req,res) => {
-  const result = z.object({ action: z.enum(['pause','resume','crowd']) }).safeParse(req.body)
+  const result = z.object({ action: z.enum(['pause','resume','crowd','rain']) }).safeParse(req.body)
   if (!result.success) return res.code(400).send({ text: 'Acción desconocida.' })
   const { action } = result.data
+  if (action === 'rain') {
+    if (!round.callRain()) return res.code(409).send({ text: 'Esperá una ronda en disputa con la lluvia disponible.' })
+    return { text: '¡Se viene la lluvia de naranjas!' }
+  }
   if (action === 'crowd') {
     if (round.paused) return res.code(409).send({ text: 'Reanudá la ronda para sumar espectadores.' })
     round.crowd()

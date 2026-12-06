@@ -1,6 +1,6 @@
 # CAPY WARS — La guerra del estanque
 
-**Documento maestro de diseño, desarrollo y pruebas · v1.1 · 6 de diciembre de 2026**
+**Documento maestro de diseño, desarrollo y pruebas · v1.2 · 6 de diciembre de 2026**
 
 CAPY WARS es un juego vertical para TikTok LIVE. El público elige Capibaras o Gansos desde el chat y ve a su personaje entrar a una batalla automática de dos minutos. Las partidas combinan captura de territorio, progresión visual y momentos de cooperación. La meta comercial es comprobar si un directo entretenido y operable por una sola persona atrae público que vuelve y genera ingresos voluntarios.
 
@@ -47,6 +47,10 @@ El planificador ejecuta un evento por ronda, alternando los tres tipos con una s
 **Ritmo y retención.** Como hipótesis de diseño, el espectador entiende la escena en 3 s, puede escribir el comando en 5 s, ve participar a su unidad en 15 s y encuentra un cambio visible en 30 s. En aproximadamente dos minutos puede ver el desenlace. Al volver otro día, recupera su progreso. De Roblox se toman patrones como la entrada rápida, la evolución visual, el coleccionismo, el humor social, las amenazas cooperativas y las partidas cortas. Las referencias de la conversación fueron Grow a Garden, Steal a Brainrot, 99 Nights in the Forest, Pet Simulator 99, Natural Disaster Survival y Blade Ball. La medición de entrada, permanencia y retorno sigue la lógica de medir cada tramo por separado. [Roblox Creator Hub · Retención](https://create.roblox.com/docs/production/analytics/retention)
 
 ### Pantalla, dirección artística y sonido
+
+El público objetivo es joven. En pantalla chica, el primer comando debe asociar el alias con su animal y su equipo. La entrada tiene una bienvenida breve y un salto del personaje. En el islote, un aro con el color del equipo y una etiqueta indican quién tiene el control. La identidad de los bandos se reconoce por sus retratos, incluso con el audio apagado. Cada efecto responde a una acción de la partida y respeta la preferencia del sistema de reducir movimiento.
+
+En la primera entrega de eventos, la lluvia se anuncia tres segundos antes y cae en cuatro pares de naranjas a lo largo de doce segundos. Los personajes disponibles de cada equipo pueden llevar la fruta a su base. El panel permite adelantar esta lluvia una vez durante la disputa. Los otros eventos se incorporan en los siguientes incrementos de la fase 2.
 
 - Lienzo lógico **1080 × 1920**, formato 9:16. Marcador y temporizador arriba, arena en el centro, comandos y avisos en la zona inferior útil. Separá la acción crítica de los bordes y verificá la superposición real del chat y los controles de la aplicación en una vista móvil. En el panel de operación, permití elegir una composición con espacio para el host.
 - Isla tropical 2.5D con cámara fija elevada, bases arriba y abajo y un puente hacia el islote. Capibaras en ocres y naranja con símbolo de fruta. Gansos marfil y azul con símbolo de pluma. Identificá equipos por texto, icono y silueta. Jugabilidad legible a tamaño de teléfono y con audio silenciado.
@@ -154,6 +158,8 @@ TikTok presenta un programa de juegos interactivos para LIVE. Antes del piloto, 
 ### Una especificación y un punto de entrada
 
 Este maestro define el comportamiento esperado, las decisiones de arquitectura y la aceptación. Cuando acordemos cambiar una regla, editá su párrafo o fila aquí y actualizá en el mismo cambio la configuración, el código y las pruebas que dependan de ella. Usá el historial de versiones para consultar reglas anteriores. Si una prueba contradice el maestro, reproducí la diferencia y determiná qué necesita corrección antes de darla por válida.
+
+Guardá el proyecto en el repositorio privado `GermanLaste/capy-wars`. Antes de un cambio grande, identificá el último estado jugable con una etiqueta de versión y verificá que el commit y la etiqueta estén en GitHub. Al cerrar el incremento, subí juntos la implementación, las pruebas y la nota de estado. Los datos locales de participantes, credenciales, dependencias instaladas y grabaciones permanecen en las rutas excluidas por Git.
 
 `AGENTS.md` en la raíz orienta al agente hacia este maestro y hacia [el estado de trabajo](docs/ESTADO.md). Ese estado es una nota breve que se reemplaza al cerrar un bloque. Registra qué funciona, la evidencia para comprobarlo, el siguiente criterio pendiente y los bloqueos reales. El código y los resultados de ejecución permiten verificar cada afirmación. La guía de operación y el inventario de assets se redactan cuando existan funciones y recursos que describir.
 

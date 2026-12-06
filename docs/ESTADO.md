@@ -1,9 +1,9 @@
 # Estado de trabajo
 
-**Punto de reanudación · 6 de diciembre de 2026.** Primera ronda local jugable (v0.1). El servidor administra las dos facciones, la captura del islote, los recursos, la reaparición, el resultado y la siguiente ronda. El panel permite altas, pausa y simulación de 50 espectadores. Las dos vistas muestran el mismo estado. [Guía rápida](GUIA_RAPIDA.md)
+**Punto de reanudación · 6 de diciembre de 2026.** Versión 0.2.0 del simulador local. El ingreso muestra el alias y el retrato de la facción. El islote indica qué equipo lo controla. La lluvia de naranjas dura doce segundos, permite recogida y entrega a las bases y se puede adelantar en el panel. [Guía rápida](GUIA_RAPIDA.md)
 
-**Evidencia actual.** Pasaron cinco pruebas con `npm test`, la compilación con TypeScript estricto y Vite, y la comprobación de los siete PNG. En Brave se envió `!capi` con el alias «Capi Demo», se observó su personaje en el puente, se repitió el comando y el contador siguió en uno. Recargar el panel recuperó la partida. La prueba determinista del simulador cubre 25 participantes por equipo y el final de la ronda. El diagnóstico local detectó Node 20.19.6, Ryzen 5 5500 y 32 GiB de RAM.
+**Evidencia.** Pasaron siete pruebas del núcleo, TypeScript y la compilación. Se verificaron diez recursos PNG. Con el proyecto compilado, `npm run test:visual` levanta un servidor aislado y comprueba entrada, mensaje duplicado, 50 participantes simulados, lluvia, pausa y recarga del overlay. Las capturas de la prueba a 390 × 700 y del panel de escritorio quedan en `artifacts/visual/`. El público objetivo todavía no participó en una prueba de retención.
 
-**Siguiente tarea.** Implementar la liquidación de XP persistente de la fase 2 y probar que un reinicio conserva una sola liquidación por ronda. Quedan pendientes los eventos especiales, las evoluciones visuales, el audio, la grabación en OBS y los ensayos prolongados de rendimiento. El transporte inicial envía instantáneas completas y se valida en carga antes de ampliar el MVP. [Fases y aceptación](../CAPY_WARS_MASTER.md#4-mvp-por-fases-y-criterios-de-aceptación)
+**Historial.** El repositorio privado es `GermanLaste/capy-wars`. La etiqueta `v0.1.0` identifica la primera ronda que probó el dueño y `v0.2.0` el incremento visual y de eventos.
 
-**Pendiente externo.** Verificar en la cuenta del host el acceso a LIVE desde PC, regalos y cobro antes del piloto en vivo.
+**Siguiente tarea.** Implementar XP persistente y verificar que un reinicio conserve una sola liquidación por ronda. Después quedan el cocodrilo, el titán, las evoluciones visuales y el audio. Antes del piloto en vivo, validar OBS, rendimiento prolongado, legibilidad con espectadores y acceso de la cuenta del host.

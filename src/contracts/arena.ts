@@ -12,10 +12,14 @@ export type Unit = {
   born: number, downUntil: number, health: number, carrying: boolean, facing: number
 }
 export type Pair = Record<Team, number>
+export type OrangeDrop = { id: number, team: Team, x: number, y: number, landedAt: number }
+export type Rain = {
+  phase: 'scheduled' | 'warning' | 'active' | 'finished', seconds: number, drops: OrangeDrop[]
+}
 export type Snapshot = {
   seq: number, roundId: number, phase: Phase, left: number, time: number, paused: boolean,
   score: Pair, oranges: Pair, boost: Pair, control: Team | null, winner: Team | 'empate' | null,
-  units: Unit[], log: { id: number, text: string, team?: Team }[], waiting: number
+  units: Unit[], log: { id: number, text: string, team?: Team }[], waiting: number, rain: Rain
 }
 export const names = { capi: 'Capibaras', ganso: 'Gansos' }
 export const spawnY = { capi: 477, ganso: 178 }

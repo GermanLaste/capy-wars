@@ -1,5 +1,6 @@
 import { createCanvas } from '@napi-rs/canvas'
 import { mkdir, writeFile } from 'node:fs/promises'
+import { drawPortraits } from './portraits.mjs'
 
 const out = new URL('../assets/generated/', import.meta.url)
 await mkdir(out, { recursive: true })
@@ -100,11 +101,11 @@ function hut(x,y,team) {
   })
 }
 
-rect(0,0,360,640,'#50afac')
+rect(0,0,360,640,'#39aaa8')
 for(let y=0;y<640;y+=3) for(let x=0;x<360;x+=5){
   const v=Math.sin(x*.025+y*.027+1.6*Math.sin(y*.031))+Math.sin(y*.049-x*.012)
-  if(v>.8)rect(x,y,5,3,v>1.45?'#61bcb3':'#5bb7b1')
-  else if(v<-.8)rect(x,y,5,3,v<-1.45?'#46a3a5':'#4ba9a9')
+  if(v>.8)rect(x,y,5,3,v>1.45?'#64c5b5':'#4fbcb0')
+  else if(v<-.8)rect(x,y,5,3,v<-1.45?'#339aa0':'#3da3a4')
 }
 for(let i=0;i<1800;i++){
   const x=rand(360),y=rand(640),w=2+rand(11)
@@ -116,6 +117,22 @@ island(178,169,129,53);island(182,328,99,43);island(176,482,130,56)
 dock(202,299);dock(353,447)
 for(const [x,y,s] of [[17,43,1.3],[60,63,.85],[302,80,1.15],[336,75,1.4],[81,154,.86],[104,145,1.05],[258,163,.8],[273,179,.63],[7,301,1.05],[231,312,.66],[102,471,.92],[83,489,1.1],[250,464,1.05],[350,386,1.2],[323,561,.9],[35,591,1.2],[8,595,1.4]])palm(x,y,s)
 hut(134,164,'ganso');hut(211,491,'capi')
+function pennants(x,y,colors) {
+  rect(x,y,2,17,'#856545');rect(x+30,y,2,17,'#856545')
+  for(let i=0;i<=30;i++)rect(x+i,y+2+Math.round(3*Math.sin(i*Math.PI/30)),1,1,'#5c5941')
+  for(let i=0;i<4;i++){
+    const px=x+3+i*7, py=y+3+Math.round(3*Math.sin((px-x)*Math.PI/30))
+    poly([[px,py],[px+6,py],[px+3,py+6]],colors[i%2])
+  }
+}
+pennants(205,153,['#479aaf','#fff4b9'])
+pennants(125,474,['#ee8858','#ffe3a5'])
+for(const [x,y] of [[92,161],[104,174],[237,178],[117,478],[233,488],[261,478],[120,324],[244,337]]){
+  for(let i=0;i<4;i++){
+    const xx=x+i*2, yy=y+((i*5)%4)
+    rect(xx,yy,1,3,'#5d9255');rect(xx-1,yy-1,3,2,i%2?'#ffb65e':'#fff1a9')
+  }
+}
 for (const [x,y] of [[144,191],[231,180],[267,470],[125,505],[114,332],[257,332],[45,298],[338,403]])rock(x,y)
 for (const [x,y] of [[222,191],[99,180],[112,469],[245,499],[135,315],[240,344],[338,421],[21,310],[37,601]])reeds(x,y)
 for (const [x,y] of [[120,487],[128,489],[216,343],[209,339],[143,326],[273,487]])orange(x,y)
@@ -169,4 +186,5 @@ for(const team of ['capi','ganso'])for(const role of ['guardian','runner','skirm
   }
   await png(sprite,team+'-'+role+'.png',256,256)
 }
-console.log('Arena y seis sprites generados.')
+await drawPortraits(out)
+console.log('Arena, seis unidades, dos retratos e icono de naranja generados.')
