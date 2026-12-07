@@ -11,6 +11,8 @@ export class Studio {
   private queue: Comment[] = []
   private nextId = 0
   private until = 0
+  private aliasesHidden=false
+  private effectsEnabled = true
   private muted = false
   private totals = new Map<string,GiftRow>()
   private giftIds = new Set<string>()
@@ -30,6 +32,14 @@ export class Studio {
   }
   act(input: Action) {
     this.advance()
+    if(input.action==='aliases-off'||input.action==='aliases-on'){
+      this.aliasesHidden=input.action==='aliases-off'
+      return this.aliasesHidden?'Alias ocultos en la arena.':'Alias visibles en la arena.'
+    }
+    if (input.action==='effects-on' || input.action==='effects-off') {
+      this.effectsEnabled=input.action==='effects-on'
+      return this.effectsEnabled ? 'Efectos activados.' : 'Efectos desactivados.'
+    }
     if (input.action==='gift') {
       if (this.giftIds.has(input.eventId)) return 'Esta racha ya se contabilizó.'
       this.giftIds.add(input.eventId)
@@ -63,7 +73,7 @@ export class Studio {
   gifts() { return [...this.totals.values()].reverse() }
   snapshot():StudioState {
     this.advance()
-    return {session:this.session,comment:this.comment,muted:this.muted,queued:this.queue.length,
+    return {aliasesHidden:this.aliasesHidden,effectsEnabled:this.effectsEnabled,session:this.session,comment:this.comment,muted:this.muted,queued:this.queue.length,
       gifts:this.gifts().slice(0,3),storm:this.giftIds.size,stormAt:this.stormAt}
   }
 }

@@ -3,12 +3,17 @@ import files from '@fastify/static'
 import { WebSocketServer, WebSocket } from 'ws'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { z } from 'zod'
+import { publicSnapshot } from './presentation'
+import { Support, identity } from './support'
+import type { Side, GiftInput } from '../contracts/support'
 import { Studio } from './studio'
 import { studioAction } from '../contracts/studio'
 import { Round } from '../game/round'
 import { arenaCommandSchema, commandSchema } from '../contracts/arena'
-import { localIdentity, profile, qualifyingSeconds } from '../contracts/progress'
+import { localIdentity, profile, qualifyingSeconds, awardXP } from '../contracts/progress'
 import { Profiles } from './profiles'
 import settings from '../../config/game.json'
 
@@ -17,9 +22,13 @@ const host = '127.0.0.1'
 const authority = host + ':' + port
 const origin = 'http://' + authority
 const session = randomBytes(24).toString('hex')
-const broadcastId = randomUUID()
-const profiles = new Profiles(resolve(process.env.CAPY_DATA_DIR || 'data/simulator'))
-const round = new Round(id => profiles.xp(id))
+const pilotEnabled = process.env.CAPY_ENSAYO === '1'
+const profileRoot = pilotEnabled ? mkdtempSync(resolve(tmpdir(),'capy-piloto-')) : resolve(process.env.CAPY_DATA_DIR || 'data/simulator')
+let broadcastId = randomUUID()
+let profiles = new Profiles(profileRoot)
+let round = new Round(id => profiles.xp(id))
+const sessionRoot=resolve(profileRoot,'sessions')
+let support=new Support(sessionRoot,process.env.CAPY_LIVE_ID || broadcastId,settings.seed)
 let settled = 0
 let retryAfter = 0
 round.progressMessage = profiles.warning
@@ -29,6 +38,9 @@ function settle() {
   if (Date.now() < retryAfter) return false
   try {
     profiles.settle(broadcastId,round.roundId,round.eligible().map(a=>a.id))
+    support.finish(broadcastId+'/'+round.roundId,{round:round.roundId,run:broadcastId,winner:round.winner,exhibition:round.exhibition,
+      score:round.score,oranges:round.oranges,cheers:round.cheers,participants:[...round.actors.values()].filter(u=>!u.npc).map(u=>({alias:u.alias,team:u.team})),
+      event:round.eventType,croc:round.croc,orders:round.orderHistory,xp:round.eligible().map(a=>({alias:a.alias,awarded:awardXP}))})
     round.showAwards()
     settled = round.roundId
     round.progressMessage = profiles.warning
@@ -44,8 +56,19 @@ function step() {
   round.tick()
   return settle()
 }
-const studio = new Studio()
-const snapshot = () => ({...round.snapshot(),studio:studio.snapshot()})
+let studio = new Studio()
+let scene: 'revancha' | 'ola' | 'bandera' | 'orden' | 'gajo' | 'libre' = 'libre'
+function context(side:Side='neutral'){
+  return {run:broadcastId,round:round.roundId,side,paused:round.paused,effects:studio.snapshot().effectsEnabled,
+    afterPlay:round.phase==='celebrar' || round.croc.seconds>0 && ['defeated','escaped','tied'].includes(round.croc.phase) || round.tactics.resultUntil>round.time,
+    closing:round.phase==='celebrar',paired:scene==='ola'||scene==='bandera'}
+}
+function receiveGift(input:GiftInput){
+  const actor=round.actors.get(identity(input.alias,input.participant))
+  const ambiguous=!input.participant && actor && [...round.actors.values()].some(u=>u.id!==actor.id && localIdentity(u.alias)===localIdentity(input.alias))
+  return support.gift(input,context(ambiguous?'neutral':actor?.team))
+}
+const snapshot = () => publicSnapshot({...round.snapshot(),progressMessage:round.progressMessage||support.warning,studio:studio.snapshot(),support:support.snapshot(),...(pilotEnabled ? {pilot:scene} : {})}, session)
 const app = Fastify({ bodyLimit: 2048 })
 const connections = new WebSocketServer({ noServer: true, maxPayload: 1024 })
 app.addHook('onRequest', async (req, res) => {
@@ -53,7 +76,7 @@ app.addHook('onRequest', async (req, res) => {
   if (req.method === 'POST' && (req.headers.origin !== origin || req.headers['x-capy-session'] !== session))
     return res.code(403).send({ text: 'Reabrí el panel local para operar.' })
 })
-app.get('/health', async () => ({ ok: true, game: 'CAPY WARS', version:'0.4.0', roundId: round.roundId, mode: 'simulador' }))
+app.get('/health', async () => ({ ok: true, game: 'CAPY WARS', version:'0.6.0', roundId: round.roundId, mode: 'simulador' }))
 app.get('/api/session', async (req,res) => {
   res.header('Cache-Control','no-store')
   if(req.headers['x-capy-panel'] !== 'local') return res.code(403).send()
@@ -61,29 +84,94 @@ app.get('/api/session', async (req,res) => {
 })
 app.post('/api/command', async (req,res) => {
   const result = arenaCommandSchema.safeParse(req.body)
-  if (!result.success) return res.code(400).send({ text: 'Revisá el alias y el comando: !capi, !ganso o !salpicar.' })
-  const { command, alias } = result.data
-  if (command === '!salpicar') return round.splash(alias)
-  return round.join(alias, command === '!capi' ? 'capi' : 'ganso')
+  if (!result.success) return res.code(400).send({ text: 'Revisá el alias y el comando de equipo, salpicón o voto.' })
+  const {command,alias,participant}=result.data
+  const id=identity(alias,participant)
+  const apply=()=>{
+    switch(command){
+      case '!salpicar': return round.splash(alias,id)
+      case '!alentar': return round.cheer(alias,id)
+      case '!guardia': return round.vote(alias,'guardia',id)
+      case '!atajo': return round.vote(alias,'atajo',id)
+      case '!impulso': return round.vote(alias,'impulso',id)
+      default:return round.join(alias,command==='!capi'?'capi':'ganso',id)
+    }
+  }
+  const reply=apply()
+  support.record({type:'command',run:broadcastId,round:round.roundId,tick:round.ticks,...result.data,result:reply.text})
+  return reply
 })
 app.post('/api/studio', async (req,res) => {
   const parsed=studioAction.safeParse(req.body)
-  if (!parsed.success) return res.code(400).send({text:'Revisá el alias, el texto o la cantidad de rosas.'})
-  if (round.paused && (parsed.data.action==='gift' || parsed.data.action==='read'))
+  if (!parsed.success){
+    if((req.body as {action?:unknown}|null)?.action==='gift')support.reject()
+    return res.code(400).send({text:'Revisá el alias, el festejo o la cantidad del regalo.'})
+  }
+  if(parsed.data.action==='gift'){
+    try{return {text:receiveGift(parsed.data)}}catch{
+      return res.code(503).send({text:support.warning||'No se pudo confirmar el regalo. Reintentá el mismo evento.'})
+    }
+  }
+  if (round.paused && parsed.data.action==='read')
     return res.code(409).send({text:'Reanudá la ronda para simular eventos.'})
   return {text:studio.act(parsed.data)}
 })
-app.get('/api/studio/gifts', async () => studio.gifts())
+app.get('/api/studio/gifts', async () => support.donors())
+app.get('/api/export',async (_req,res)=>res.header('Cache-Control','no-store').header('Content-Disposition','attachment; filename="capy-sesion.json"').send(support.export()))
+for(const effect of ['ola','bandera']){
+  app.get('/media/tribuna/'+effect+'.webm',async (_req,res)=>res.sendFile('obs-'+effect+'.webm',resolve('docs/piloto-live')))
+}
+if (pilotEnabled) {
+  app.get('/ensayo', async (_req,res) => res.sendFile('index.html',resolve('scripts/piloto')))
+  for(const effect of ['ola','bandera']){
+    app.get('/ensayo/'+effect+'.webm',async (_req,res)=>res.redirect('/media/tribuna/'+effect+'.webm'))
+  }
+  app.post('/api/ensayo',async (req,res)=>{
+    const parsed=z.object({scene:z.enum(['revancha','ola','bandera','orden','gajo','libre'])}).safeParse(req.body)
+    if (!parsed.success) return res.code(400).send({text:'Escena desconocida.'})
+    if(parsed.data.scene==='gajo' && !settings.sliceEnabled)return res.code(409).send({text:'El gajo está apagado en la configuración.'})
+    scene=parsed.data.scene
+    broadcastId=randomUUID()
+    support.close()
+    support=new Support(sessionRoot,broadcastId,settings.seed)
+    profiles=new Profiles(resolve(profileRoot,broadcastId))
+    round=new Round(id=>profiles.xp(id))
+    studio=new Studio()
+    studio.act({action:'effects-on'})
+    settled=0
+    retryAfter=0
+    const addTeams=()=>{
+      for(let n=1;n<=7;n++)round.join('Capi '+n,'capi')
+      for(let n=1;n<=3;n++)round.join('Ganso '+n,'ganso')
+    }
+    if(scene!=='libre'){
+      addTeams()
+      if(scene!=='revancha' && scene!=='orden'){
+        while(round.roundId===1)round.tick()
+        addTeams()
+      }
+      if(scene==='gajo'){
+        while(round.roundId===2)round.tick()
+        addTeams()
+      }
+      const start=scene==='revancha' ? 103 : scene==='gajo' ? 288 : scene==='orden' ? 80 : 170
+      while(round.time<start)round.tick()
+    }
+    support.record({type:'preset',scene,tick:round.ticks,round:round.roundId,run:broadcastId,seed:round.seed})
+    return {text:'Escena lista.',scene}
+  })
+}
 app.post('/api/profile', async (req,res) => {
-  const result = commandSchema.pick({alias:true}).safeParse(req.body)
+  const result = arenaCommandSchema.pick({alias:true,participant:true}).safeParse(req.body)
   if (!result.success) return res.code(400).send({text:'Revisá el alias del espectador.'})
-  return profile(profiles.xp(localIdentity(result.data.alias)))
+  return profile(profiles.xp(identity(result.data.alias,result.data.participant)))
 })
 // Fast-forward real simulation ticks. Each press completes one eligible test round.
 app.post('/api/rehearse', async (req,res) => {
   const result = commandSchema.safeParse(req.body)
   if (!result.success || round.paused) return res.code(400).send({text:'Reanudá la partida y elegí un alias y un equipo.'})
   const {alias,command} = result.data
+  support.record({type:'rehearse',run:broadcastId,round:round.roundId,tick:round.ticks,alias,command})
   const team = command === '!capi' ? 'capi' : 'ganso'
   const id = localIdentity(alias)
   const blocked = () => res.code(503).send({text:round.progressMessage})
@@ -109,6 +197,7 @@ app.post('/api/control', async (req,res) => {
   const result = z.object({ action: z.enum(['pause','resume','crowd','rain','croc']) }).safeParse(req.body)
   if (!result.success) return res.code(400).send({ text: 'Acción desconocida.' })
   const { action } = result.data
+  support.record({type:'control',run:broadcastId,round:round.roundId,tick:round.ticks,action})
   if (action === 'croc') {
     if (!round.callCrocodile()) return res.code(409).send({ text: 'La invasión está disponible solo en una ronda de cocodrilo sin pausar.' })
     return { text: '¡El cocodrilo invade el islote!' }
@@ -140,17 +229,40 @@ app.server.on('upgrade', (req,socket,head) => {
 })
 await app.listen({ host, port })
 let ticks = 0
-const timer = setInterval(() => {
+function advanceArena(){
+  if(pilotEnabled && !round.paused && (scene==='ola' || scene==='bandera')){
+    if(round.ticks===177*settings.tickHz)receiveGift({alias:'Ganso 1',count:1,eventId:randomUUID(),design:scene==='ola'?'wave':'flag'})
+    if(round.ticks===179*settings.tickHz){
+      const result=round.splash('Ganso 1')
+      support.record({type:'command',run:broadcastId,round:round.roundId,tick:round.ticks,alias:'Ganso 1',command:'!salpicar',result:result.text})
+    }
+  }
   step()
-  if(++ticks % (settings.tickHz/settings.snapshotHz) !== 0 || connections.clients.size === 0) return
+  support.advance(context())
+}
+// Measure elapsed time against a monotonic clock. Timer precision varies on Windows.
+const tickMs=1000/settings.tickHz
+let previous=performance.now(),accumulated=0
+const timer=setInterval(()=>{
+  const now=performance.now()
+  accumulated+=Math.min(250,now-previous)
+  previous=now
+  let publish=false
+  while(accumulated>=tickMs){
+    advanceArena()
+    accumulated-=tickMs
+    if(++ticks % (settings.tickHz/settings.snapshotHz)===0)publish=true
+  }
+  if(!publish || connections.clients.size===0)return
   const packet = JSON.stringify(snapshot())
   for (const client of connections.clients) {
     if (client.readyState === WebSocket.OPEN && client.bufferedAmount < 128000) client.send(packet)
   }
-}, 1000/settings.tickHz)
+}, Math.max(5,Math.floor(tickMs/3)))
 console.log('CAPY WARS · ' + origin + '/overlay · ' + origin + '/admin')
 async function stop() {
   clearInterval(timer)
+  support.close()
   for(const client of connections.clients) client.terminate()
   await app.close()
   connections.close()

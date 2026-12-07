@@ -279,5 +279,26 @@ for (const team of ['capi','ganso']) {
     await png(sprite,team+'-'+tier+'.png',256,256)
   }
 }
+// The three orders share the orange rind, track and water palette of the arena.
+for (const order of ['guardia','atajo','impulso']) {
+  const badge=createCanvas(24,24)
+  ctx=badge.getContext('2d')
+  if (order==='guardia') {
+    poly([[2,5],[12,2],[22,5],[21,13],[18,18],[12,23],[6,18],[3,13]],'#29473c')
+    poly([[5,7],[12,5],[19,7],[18,13],[12,19],[6,13]],'#ffb14f')
+    poly([[7,8],[11,8],[11,16]],'#fff0af')
+    poly([[13,8],[17,8],[13,16]],'#f27d36')
+  } else if (order==='atajo') {
+    for (const [x,y] of [[7,16],[16,8]]) {
+      oval(x,y,5,4,'#553e31'); oval(x,y-1,4,2,'#f3bd70')
+      for(const offset of [-3,0,3]) oval(x+offset,y-5,1,2,'#553e31')
+    }
+  } else {
+    poly([[2,18],[7,14],[4,8],[11,12],[16,4],[16,11],[23,7],[20,16],[12,20]],'#285d63')
+    poly([[5,17],[11,15],[14,9],[14,15],[20,11],[17,16],[11,18]],'#83e1dd')
+    rect(18,3,2,3,'#5cbdc8')
+  }
+  await png(badge,'orden-'+order+'.png',96,96)
+}
 await drawPortraits(out)
 console.log('Arena, personajes, evoluciones y retratos generados.')

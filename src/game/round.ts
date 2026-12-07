@@ -1,20 +1,26 @@
 import settings from '../../config/game.json'
 import { localIdentity, profile, qualifyingSeconds } from '../contracts/progress'
-import { center, names, roleHealth as hp, spawnY, type Team, type Unit, type Pair, type Phase, type Snapshot, type Role, type Rain, type OrangeDrop } from '../contracts/arena'
+import { emptyBallot as ballot, emptyTactics as tactics, center, teams, orders, names, type Order, roleHealth as hp, spawnY, type Team, type Unit, type Pair, type Phase, type Snapshot, type Role, type Rain, type OrangeDrop } from '../contracts/arena'
 
 const zeros = (): Pair => ({ capi: 0, ganso: 0 })
 const roles: Role[] = ['guardian', 'runner', 'skirmisher']
 const speed = { guardian: 15, runner: 23, skirmisher: 19 }
 const period = { preparar: settings.preparation, disputar: settings.battle, celebrar: settings.celebration }
-function hash(key: string) {
-  let n = settings.seed
+function hash(key: string, seed:number) {
+  let n = seed
   for (const letter of key) n = (Math.imul(n, 31) + letter.charCodeAt(0)) >>> 0
   // Disperse neighbouring simulator IDs across both axes of the island.
   n = Math.imul(n ^ (n >>> 16), 0x85ebca6b) >>> 0
   return (n ^ (n >>> 13)) >>> 0
 }
-type Actor = Unit & { lane: number, spotX: number, spotY: number, marchAt: number, route: 'out' | 'home' }
-type RoundEvent = 'rain' | 'croc'
+type Actor = Unit & { lane: number, spotX: number, spotY: number, marchAt: number, shield:number, route: 'out' | 'home' }
+type RoundEvent = 'rain' | 'croc' | 'slice'
+const rotation: RoundEvent[]=settings.sliceEnabled?['rain','croc','slice']:['rain','croc']
+export type TargetPolicy = 'first' | 'nearest' | 'spread'
+
+const inside = (a:Actor, x:number) => Math.abs(a.y-center.y)<27 && Math.abs(a.x-x)<52
+const event = (phase:Snapshot['croc']['phase']):Snapshot['croc'] =>
+  ({phase,seconds:0,hits:zeros(),goals:{capi:1,ganso:1},winner:null})
 
 export class Round {
   roundId = 0
@@ -25,7 +31,15 @@ export class Round {
   seq = 0
   score = zeros()
   oranges = zeros()
-  boost = zeros()
+  pressure = zeros()
+  tactics = tactics()
+  orderHistory:{window:number,team:Team,votes:Record<Order,number>,result:string}[]=[]
+  exhibition = false
+  private firstJoin:Partial<Record<Team,number>> = {}
+  private voters = new Set<string>()
+  private roster = new Set<string>()
+  private rainAdvanced = false
+  private crocScheduledAt = settings.crocAtBattleSecond
   control: Team | null = null
   controlSeconds = 0
   winner: Snapshot['winner'] = null
@@ -36,19 +50,46 @@ export class Round {
   private nextRole = zeros()
   private rainStart = settings.rainAtBattleSecond
   private drops: OrangeDrop[] = []
-  private eventType: RoundEvent = 'rain'
+  eventType: RoundEvent = 'rain'
+  cheers = zeros()
+  private supporters = new Set<string>()
+  redundantDamage = 0
+  get sliceX(){return center.x + (((this.seed + Math.floor(this.roundId/3))%2) ? 1 : -1)*settings.sliceOffset}
+  get objectiveX(){
+    const t=this.elapsed/settings.tickHz
+    return this.eventType==='slice' && this.phase==='disputar' && t>=settings.sliceAt && t<settings.sliceAt+settings.sliceDuration ? this.sliceX : center.x
+  }
+  cheer(alias:string,id=localIdentity(alias)){
+    const actor=this.actors.get(id)
+    if(this.paused || !actor || this.phase==='celebrar')return {text:'Entrá a la ronda para alentar.'}
+    if(this.supporters.has(id))return {text:'Tu ovación ya cuenta.'}
+    this.supporters.add(id);this.cheers[actor.team]++
+    return {text:'Ovación para '+names[actor.team]+'!'}
+  }
+  get slice():Snapshot['slice'] {
+    if(this.eventType!=='slice')return undefined
+    const left=settings.sliceAt-this.elapsed/settings.tickHz+(this.phase==='preparar'?settings.preparation:0)
+    if(this.phase==='celebrar'||left<=-settings.sliceDuration)return {x:this.sliceX,phase:'finished',seconds:0}
+    const phase=left<=0?'active':left<=3?'warning':'scheduled'
+    return {x:this.sliceX,phase,seconds:Math.ceil(left+(phase==='active'?settings.sliceDuration:0))}
+  }
   private crocStartAt = 0
   private crocEndAt = 0
   private splashers = new Set<string>()
   private crocResolvedUntil = 0
-  croc: Snapshot['croc'] = { phase:'unavailable',seconds:0,health:0,maxHealth:0 }
+  croc: Snapshot['croc'] = event('unavailable')
   evolutions: Snapshot['evolutions'] = []
   progressMessage = ''
 
-  constructor(private readonly readXP: (id: string) => number = () => 0) { this.next() }
+  constructor(
+    private readonly readXP: (id: string) => number = () => 0,
+    readonly seed = settings.seed,
+    readonly pressureCap = settings.pressureCap,
+    private readonly targetPolicy: TargetPolicy = 'first'
+  ) { this.next() }
   get time() { return this.ticks / settings.tickHz }
   note(text: string, team?: Team) {
-    this.log.unshift({ id: ++this.logId, text, team })
+    this.log.unshift({ id: ++this.logId, at:this.time, text, team })
     this.log.length = Math.min(this.log.length, 12)
   }
   private next() {
@@ -57,12 +98,21 @@ export class Round {
     this.elapsed = 0
     this.score = zeros()
     this.oranges = zeros()
-    this.boost = zeros()
+    this.pressure = zeros()
+    this.tactics = tactics()
+    this.orderHistory=[]
+    this.firstJoin = {}
+    this.exhibition = false
+    this.voters.clear()
+    this.roster.clear()
+    this.rainAdvanced = false
+    this.crocScheduledAt = settings.crocAtBattleSecond
     this.control = null
     this.controlSeconds = 0
     this.nextRole = zeros()
     this.winner = null
-    this.eventType = this.roundId % 2 === 0 ? 'croc' : 'rain'
+    this.eventType = rotation[(this.roundId-1)%rotation.length]
+    this.cheers=zeros();this.supporters.clear();this.redundantDamage=0
     this.rainStart = settings.rainAtBattleSecond
     this.drops = []
     this.crocStartAt = 0
@@ -70,8 +120,8 @@ export class Round {
     this.splashers.clear()
     this.crocResolvedUntil = 0
     this.croc = this.eventType === 'croc'
-      ? { phase:'scheduled',seconds:settings.preparation+settings.crocAtBattleSecond,health:0,maxHealth:0 }
-      : { phase:'unavailable',seconds:0,health:0,maxHealth:0 }
+      ? {...event('scheduled'),seconds:settings.preparation+settings.crocAtBattleSecond}
+      : event('unavailable')
     this.evolutions = []
     this.actors.clear()
     this.add('npc:capi', 'NPC Termal', 'capi', true)
@@ -81,14 +131,16 @@ export class Round {
     this.pending.clear()
   }
   private add(id: string, alias: string, team: Team, npc = false) {
-    const n = hash(this.roundId + '/' + id)
+    const n = hash(this.roundId + '/' + (npc ? 'npc' : id),this.seed)
+    const side = team === 'capi' ? 1 : -1
+    if (!npc) this.firstJoin[team] ??= this.time
     const role = npc ? 'guardian' : roles[this.nextRole[team]++ % roles.length]
-    const lane = (n % 23) - 11
+    const lane = side*((n % 23) - 11)
     const actor: Actor = {
       id, alias, team, role, npc, x: center.x + lane, y: spawnY[team], born: this.time,
       downUntil: 0, health: hp[role], carrying: false, facing: team === 'capi' ? 1 : -1,
       rank: profile(this.readXP(id)).rank,
-      lane, spotX: center.x + (n % 85) - 42, spotY: center.y + ((n >>> 8) % 45) - 22,
+      shield:0, lane, spotX:center.x + side*((n % 85)-42), spotY:center.y + side*(((n >>> 8)%45)-22),
       marchAt: this.time + (this.phase === 'preparar' ? settings.preparation - this.elapsed/settings.tickHz : 0)
         + (id.startsWith('sim:') ? ((n >>> 16) % 40) / 10 : 0), route: 'out'
     }
@@ -137,37 +189,48 @@ export class Round {
     if (startsIn > 0) return { phase: 'warning', seconds: Math.ceil(startsIn), drops: [] }
     return { phase: 'active', seconds: Math.ceil(settings.rainDuration + startsIn), drops: this.drops.slice() }
   }
+  get canAdvance() {
+    if (this.paused || this.phase!=='disputar') return false
+    return this.eventType==='rain' ? !this.rainAdvanced && this.rainState().phase==='scheduled'
+      : this.crocScheduledAt===settings.crocAtBattleSecond && this.croc.phase==='scheduled'
+  }
   callRain() {
-    if (this.paused || this.phase !== 'disputar' || this.eventType !== 'rain' || this.rainState().phase !== 'scheduled') return false
-    this.rainStart = this.elapsed / settings.tickHz + settings.rainWarning
+    if (this.eventType!=='rain' || !this.canAdvance) return false
+    this.rainAdvanced = true
+    this.rainStart = Math.max(settings.eventEarliest,this.elapsed/settings.tickHz + settings.rainWarning)
     return true
   }
   callCrocodile() {
-    if (this.paused || this.phase !== 'disputar' || this.eventType !== 'croc' || this.croc.phase !== 'scheduled') return false
-    this.beginCrocodile(this.elapsed / settings.tickHz + settings.crocWarning)
+    if (this.eventType!=='croc' || !this.canAdvance) return false
+    this.crocScheduledAt = Math.max(settings.eventEarliest,this.elapsed/settings.tickHz + settings.crocWarning)
+    if (this.crocScheduledAt <= this.elapsed/settings.tickHz + settings.crocWarning) this.beginCrocodile(this.crocScheduledAt)
     return true
   }
   private beginCrocodile(startAt: number) {
     this.crocStartAt = startAt
     this.crocEndAt = startAt + settings.crocDuration
     this.crocResolvedUntil = 0
-    const players = [...this.actors.values()].filter(actor => !actor.npc).length
-    const health = players > 0
-      ? Math.min(settings.crocHealth, settings.crocBaseHealth + players * settings.crocHealthPerParticipant)
-      : settings.crocBaseHealth
-    this.croc = { phase:'warning',seconds:settings.crocWarning,health,maxHealth:health }
-    this.note('¡Invasión del cocodrilo! Tregua en '+settings.crocWarning+' segundos.')
+    const population = zeros()
+    for (const actor of this.actors.values()) {
+      if (actor.npc) continue
+      population[actor.team]++
+      this.roster.add(actor.id)
+    }
+    this.croc = event('warning')
+    this.croc.seconds = settings.crocWarning
+    for (const team of teams) this.croc.goals[team] = Math.max(1,Math.ceil(population[team]/settings.crocParticipantsPerSplash))
+    this.note('Se acerca el cocodrilo. ¡Prepará el salpicón de tu bando!')
   }
   private crocTick() {
     const battleTime = this.phase === 'preparar'
       ? 0
       : this.elapsed / settings.tickHz
     if (this.croc.phase === 'scheduled') {
-      const untilStart = settings.crocAtBattleSecond + (this.phase === 'preparar' ? settings.preparation : 0)
+      const untilStart = this.crocScheduledAt + (this.phase === 'preparar' ? settings.preparation : 0)
         - this.elapsed / settings.tickHz
       this.croc.seconds = Math.ceil(untilStart)
       if (this.phase === 'disputar' && untilStart <= settings.crocWarning)
-        this.beginCrocodile(settings.crocAtBattleSecond)
+        this.beginCrocodile(this.crocScheduledAt)
       return
     }
     if (this.croc.phase === 'warning') {
@@ -175,44 +238,106 @@ export class Round {
       if (untilStart > 0) { this.croc.seconds = Math.ceil(untilStart); return }
       this.croc.phase = 'active'
       this.croc.seconds = settings.crocDuration
-      this.note('¡Tregua! Ambos bandos atacan al cocodrilo.')
+      this.note('¡Salpicá por tu bando! El islote sigue puntuando.')
       return
     }
     if (this.croc.phase === 'active') {
       const remaining = this.crocEndAt-battleTime
-      if (remaining > 0) { this.croc.seconds = Math.ceil(remaining); return }
-      this.croc.phase = 'escaped'
-      this.croc.seconds = 4
-      this.crocResolvedUntil = battleTime+4
-      this.note('El cocodrilo escapó. Las bases no reciben refuerzo.')
+      const winners = teams.filter(team=>this.croc.hits[team]>=this.croc.goals[team])
+      if (!winners.length && remaining>0) { this.croc.seconds=Math.ceil(remaining); return }
+      const winner = winners.length===1 ? winners[0] : null
+      this.croc.winner = winner
+      this.croc.phase = winner ? 'defeated' : winners.length ? 'tied' : 'escaped'
+      this.crocResolvedUntil = battleTime+settings.effectSeconds
+      this.croc.seconds = settings.effectSeconds
+      if (winner) {
+        this.activate(winner,'guardia')
+        this.note(names[winner]+' ganan la Guardia del cocodrilo.',winner)
+      } else this.note(winners.length ? 'Salpicón empatado. El cocodrilo escapó.' : 'El cocodrilo escapó.')
       return
     }
-    if (this.croc.phase === 'defeated' || this.croc.phase === 'escaped')
+    if (['defeated','escaped','tied'].includes(this.croc.phase))
       this.croc.seconds = Math.max(0,Math.ceil(this.crocResolvedUntil-battleTime))
   }
-  splash(alias: string) {
+  splash(alias: string,id=localIdentity(alias)) {
     if (this.paused) return {status:'paused',text:'La ronda está en pausa.'}
     if (this.croc.phase !== 'active') return {status:'inactive',text:'Esperá a que el cocodrilo entre al islote.'}
-    const actor = this.actors.get(localIdentity(alias))
+    const actor = this.actors.get(id)
     if (!actor) return {status:'unjoined',text:'Primero entrá con !capi o !ganso.'}
+    if (!this.roster.has(actor.id)) return {status:'late',text:'Entraste después del aviso. Seguí disputando el islote.'}
     if (this.splashers.has(actor.id)) return {status:'existing',text:'Ya salpicaste en esta invasión.'}
     this.splashers.add(actor.id)
-    const final = this.croc.health <= settings.splashDamage
-    this.croc.splash = {alias:actor.alias,team:actor.team,at:this.time,x:actor.x,y:actor.y,count:this.splashers.size,final}
-    const text = actor.alias + (final ? ' dio el último salpicón.' : ' salpicó al cocodrilo.')
+    const count = ++this.croc.hits[actor.team]
+    this.croc.splash = {alias,team:actor.team,at:this.time,x:actor.x,y:actor.y,count}
+    const text = alias+' salpicó por '+names[actor.team]+'.'
     this.note(text,actor.team)
-    this.damageCroc(settings.splashDamage)
     return {status:'splashed',text}
   }
-  private damageCroc(damage: number) {
-    this.croc.health = Math.max(0,this.croc.health-damage)
-    if (this.croc.health > 0) return
-    this.croc.phase = 'defeated'
-    this.croc.seconds = 4
-    this.crocResolvedUntil = this.elapsed/settings.tickHz+4
-    const until = Math.max(this.time,this.boost.capi,this.boost.ganso)+settings.reinforcementSeconds
-    this.boost = {capi:until,ganso:until}
-    this.note('¡Cocodrilo derrotado! Ambas bases reciben el mismo refuerzo.')
+  private deposit(team:Team) {
+    this.oranges[team]++
+    if (this.oranges[team]%settings.fruitPerOrder) return
+    if (this.tactics.stock[team]) this.tactics.overflow[team]++
+    else this.tactics.stock[team]=1
+  }
+  private activate(team:Team, order:Order) {
+    const distance = (a:Actor) => Math.hypot(a.x-(order==='atajo'?center.x:this.objectiveX),a.y-(order==='atajo' ? spawnY[team] : center.y))
+    const priority = (a:Actor) => order==='guardia' ? a.health/hp[a.role] : distance(a)
+    const targets = [...this.actors.values()].filter(a=>a.team===team && a.downUntil<=this.time &&
+      (order!=='guardia' || inside(a,this.objectiveX)) && (order!=='atajo' || a.role==='runner'))
+      .sort((a,b)=>priority(a)-priority(b) || (a.id<b.id ? -1 : 1)).slice(0,settings.effectTargets)
+    if (!targets.length) {
+      if (this.tactics.stock[team]) this.tactics.overflow[team]++
+      this.tactics.stock[team]=1
+      return false
+    }
+    this.tactics.effects[team]={order,until:this.time+settings.effectSeconds,ids:targets.map(a=>a.id)}
+    if (order==='guardia') for (const a of targets) a.shield=hp[a.role]*settings.guardAbsorption
+    return true
+  }
+  vote(alias:string,order:Order,id=localIdentity(alias)) {
+    const actor=this.actors.get(id)
+    if (this.paused || !this.tactics.open) return {status:'closed',text:'La votación está cerrada.'}
+    if (!actor || actor.npc) return {status:'unjoined',text:'Entrá a un bando para votar.'}
+    if (this.voters.has(id)) return {status:'existing',text:'Tu voto ya está registrado.'}
+    this.voters.add(id)
+    this.tactics.votes[actor.team][order]++
+    return {status:'voted',text:'Votaste '+order+' para '+names[actor.team]+'.'}
+  }
+  private tacticsTick() {
+    const seconds=this.elapsed/settings.tickHz
+    for (const team of teams) {
+      const effect=this.tactics.effects[team]
+      if (effect && effect.until<=this.time) this.tactics.effects[team]=null
+    }
+    for (const start of settings.voteStarts) {
+      if (seconds===start) {
+        this.tactics.open=true
+        this.voters.clear()
+        this.tactics.votes={capi:ballot(),ganso:ballot()}
+        this.note('¡Votá la orden de tu bando!')
+      }
+      if (seconds>=start && seconds<start+settings.voteDuration)
+        this.tactics.seconds=Math.ceil(start+settings.voteDuration-seconds)
+      if (seconds!==start+settings.voteDuration) continue
+      this.tactics.open=false
+      this.tactics.seconds=0
+      this.tactics.resultUntil=this.time+settings.effectSeconds
+      for (const team of teams) {
+        const votes=this.tactics.votes[team]
+        const order=orders.reduce((best,next)=>votes[next]>votes[best] ? next : best)
+        let result='Sin votos'
+        if (votes[order]) {
+          result='Falta fruta'
+          if (this.tactics.stock[team]) {
+            this.tactics.stock[team]=0
+            result=this.activate(team,order) ? order : 'Sin objetivo · orden guardada'
+          }
+        }
+        this.orderHistory.push({window:start,team,votes:{...votes},result})
+        this.tactics.result[team]=result
+        this.note(names[team]+' · '+result,team)
+      }
+    }
   }
   private rainTick() {
     if (this.eventType !== 'rain') return
@@ -222,65 +347,98 @@ export class Round {
     if (age === 0) this.note('¡Lluvia de naranjas en el islote!')
     if (age % (3 * settings.tickHz) !== 0) return
     const wave = age / (3 * settings.tickHz)
-    const offset = (hash(this.roundId + '/fruta/' + wave) % 37) - 18
+    const offset = (hash(this.roundId + '/fruta/' + wave,this.seed) % 37) - 18
     for (const team of ['capi', 'ganso'] as const) {
       const side = team === 'capi' ? 1 : -1
       this.drops.push({ id: wave * 2 + (side + 1) / 2, team,
         x: center.x + side * offset, y: center.y + side * 16, landedAt: this.time + .75 })
     }
   }
-  private move(a: Actor) {
-    if (a.downUntil > this.time || a.marchAt > this.time) return
-    const crocodile = this.croc.phase === 'active'
-    let x = crocodile ? center.x + a.lane * 1.5 : a.spotX
-    let y = crocodile ? center.y + (hash(a.id+'/croc')%9-4)*2 : a.spotY
-    const fruit = !crocodile && a.route === 'out'
-      ? this.drops.find(d => d.team === a.team && d.landedAt <= this.time) : undefined
-    if (fruit) { x = fruit.x; y = fruit.y }
-    const crossing = !crocodile && (a.y - center.y) * (a.team === 'capi' ? -1 : 1) < -28
-    if (!crocodile) {
-      if (a.route === 'home') {
-        x = center.x + a.lane
-        y = crossing || Math.abs(a.x - x) < 3 ? spawnY[a.team] : center.y
-      } else if (crossing) {
-        x = center.x + a.lane
-        y = center.y
-      }
+  private moveAll() {
+    // All units see the same fruit until this tick's pickups have been resolved.
+    if (!this.drops.length) {
+      for (const a of this.actors.values()) this.move(a)
+      return
     }
+    const landed=this.drops.filter(d=>d.landedAt<=this.time)
+    const approach=(team:Team)=>landed.find(d=>d.team===team) ?? landed[0]
+    const fruit={capi:approach('capi'),ganso:approach('ganso')}
+    const pickups=new Map<OrangeDrop,Actor>()
+    for (const a of this.actors.values()) this.move(a,fruit[a.team],pickups)
+    for (const [drop,a] of pickups) {
+      this.drops.splice(this.drops.indexOf(drop),1)
+      a.route='home'
+      a.carrying=true
+    }
+  }
+  private move(a:Actor, target?:OrangeDrop, pickups?:Map<OrangeDrop,Actor>) {
+    if (a.downUntil > this.time || a.marchAt > this.time) return
+    let x=a.spotX+(this.objectiveX-center.x), y=a.spotY
+    const fruit=a.route==='out' ? target : undefined
+    if (fruit) { x=fruit.x; y=fruit.y }
+    const crossing=(a.y-center.y)*(a.team==='capi' ? 1 : -1)>28
+    if (a.route==='home') {
+      x=center.x+a.lane
+      y=crossing || Math.abs(a.x-x)<3 ? spawnY[a.team] : center.y
+    } else if (crossing) { x=center.x+a.lane; y=center.y }
     const dx = x - a.x, dy = y - a.y
     const distance = Math.hypot(dx, dy)
     if (distance < 1) {
-      if (!crocodile && (a.role === 'runner' || a.carrying || fruit)) {
+      if (a.role === 'runner' || a.carrying || fruit) {
         if (a.route === 'home' && Math.abs(a.y - spawnY[a.team]) < 2) {
-          this.oranges[a.team]++
-          if (this.oranges[a.team] % 3 === 0) this.boost[a.team] = this.time + settings.reinforcementSeconds
+          this.deposit(a.team)
           a.route = 'out'
           a.carrying = false
         } else if (a.route === 'out' && !crossing) {
-          if (fruit) this.drops.splice(this.drops.indexOf(fruit), 1)
+          if (fruit && pickups) {
+            const other=pickups.get(fruit)
+            // On a simultaneous pickup prefer the home approach, then stable identity.
+            if (!other || (a.team===other.team ? a.id<other.id : a.team===fruit.team)) pickups.set(fruit,a)
+            return
+          }
           a.route = 'home'
           a.carrying = true
         }
       }
       return
     }
-    const step = Math.min(distance, speed[a.role] * (this.boost[a.team] > this.time ? 1.3 : 1) / settings.tickHz)
+    const effect=this.tactics.effects[a.team]
+    let bonus=0
+    if (effect && effect.until>this.time && effect.ids.includes(a.id))
+      bonus=effect.order==='atajo' ? settings.shortcutSpeed : effect.order==='impulso' ? settings.impulseSpeed : 0
+    const step=Math.min(distance,speed[a.role]*(1+bonus)/settings.tickHz)
     a.x += dx / distance * step
     a.y += dy / distance * step
     if (Math.abs(dx) > 1) a.facing = Math.sign(dx)
   }
+  private attackTarget(actor: Actor, present: Actor[], hits?:Map<Actor,number>) {
+    let target: Actor | undefined
+    let bestDistance = Infinity
+    for (const rival of present) {
+      if (rival.team === actor.team) continue
+      const distance = Math.hypot(rival.x - actor.x, rival.y - actor.y)
+      if (distance >= 32) continue
+      if (this.targetPolicy==='spread') {
+        const guard=this.tactics.effects[rival.team]
+        const shield=guard?.order==='guardia' && guard.until>this.time && guard.ids.includes(rival.id) ? rival.shield : 0
+        if ((hits?.get(rival) ?? 0)>=rival.health+shield) continue
+      }
+      if (this.targetPolicy === 'first') return rival
+      const difference = distance - bestDistance
+      // Ignore floating-point noise when mirrored positions are equidistant.
+      if (difference < -1e-9 || (Math.abs(difference) <= 1e-9 && target && rival.id < target.id)) {
+        target = rival
+        bestDistance = distance
+      }
+    }
+    return target
+  }
   private scoreAndFight() {
     const present = [...this.actors.values()].filter(a => a.downUntil <= this.time &&
-      Math.abs(a.y - center.y) < 27 && Math.abs(a.x - center.x) < 52)
-    const counts = zeros()
-    for (const a of present) counts[a.team]++
-    if (this.croc.phase === 'active') {
-      if (this.elapsed % (settings.tickHz * 2)) return
-      const damage = Math.ceil(Math.min(counts.capi,counts.ganso) / settings.crocDamageDivisor)
-      if (!damage) return
-      this.damageCroc(damage)
-      return
-    }
+      inside(a,this.objectiveX))
+    const counts=zeros()
+    for (const a of present) counts[a.team]=Math.min(this.pressureCap,counts[a.team]+1)
+    this.pressure=counts
     const previousControl = this.control
     this.control = counts.capi === counts.ganso ? null : counts.capi > counts.ganso ? 'capi' : 'ganso'
     if (this.control) {
@@ -290,7 +448,7 @@ export class Round {
     if (this.elapsed % (settings.tickHz * 2)) return
     const hits = new Map<Actor, number>()
     for (const a of present) {
-      const target = present.find(b => b.team !== a.team && Math.hypot(b.x - a.x, b.y - a.y) < 32)
+      const target = this.attackTarget(a, present,hits)
       if (target) {
         a.attackAt = this.time
         a.facing = Math.sign(target.x-a.x) || a.facing
@@ -298,8 +456,13 @@ export class Round {
       }
     }
     for (const [a, damage] of hits) {
-      a.health -= damage
+      const effect=this.tactics.effects[a.team]
+      const absorbed=effect?.order==='guardia' && effect.until>this.time && effect.ids.includes(a.id) ? Math.min(a.shield,damage) : 0
+      a.shield-=absorbed
+      this.redundantDamage+=Math.max(0,damage-absorbed-a.health)
+      a.health -= damage-absorbed
       if (a.health > 0) continue
+      if (effect) effect.ids=effect.ids.filter(id=>id!==a.id)
       a.downUntil = this.time + settings.respawnSeconds
       a.x = center.x + a.lane
       a.y = spawnY[a.team]
@@ -315,7 +478,8 @@ export class Round {
     if (this.phase !== 'celebrar') this.crocTick()
     if (this.phase === 'disputar') {
       this.rainTick()
-      for (const a of this.actors.values()) this.move(a)
+      this.moveAll()
+      this.tacticsTick()
       if (this.elapsed % settings.tickHz === 0) this.scoreAndFight()
     }
     if (this.elapsed < period[this.phase] * settings.tickHz) return
@@ -323,21 +487,25 @@ export class Round {
     if (this.phase === 'preparar') this.phase = 'disputar'
     else if (this.phase === 'disputar') {
       this.phase = 'celebrar'
+      this.exhibition=teams.some(team=>this.time-(this.firstJoin[team] ?? this.time)<settings.exhibitionSeconds)
+      this.tactics.effects={capi:null,ganso:null}
+      this.tactics.stock=zeros()
       const diff = this.score.capi - this.score.ganso || this.oranges.capi - this.oranges.ganso
       this.winner = diff === 0 ? 'empate' : diff > 0 ? 'capi' : 'ganso'
       this.note(this.winner === 'empate' ? 'Ronda empatada' : 'Victoria de ' + names[this.winner])
     } else this.next()
   }
   snapshot(): Snapshot {
-    return { seq: ++this.seq, roundId: this.roundId, phase: this.phase,
+    return { seq: ++this.seq, roundId: this.roundId, phase: this.phase, eventType:this.eventType,
+      nextEvent:rotation[this.roundId%rotation.length],slice:this.slice,cheers:{...this.cheers},
       left: Math.ceil(period[this.phase] - this.elapsed / settings.tickHz),
       time: this.time, paused: this.paused, score: { ...this.score }, oranges: { ...this.oranges },
-      boost: { ...this.boost }, control: this.control, controlSeconds: this.controlSeconds, winner: this.winner,
+      canAdvance:this.canAdvance, pressure:{...this.pressure}, exhibition:this.exhibition, tactics:structuredClone(this.tactics), control: this.control, controlSeconds: this.controlSeconds, winner: this.winner,
       units: Array.from(this.actors.values(), a => ({
         id: a.id, alias: a.alias, team: a.team, role: a.role, npc: a.npc,
         x: +a.x.toFixed(2), y: +a.y.toFixed(2), born: a.born, downUntil: a.downUntil,
         health: a.health, carrying: a.carrying, facing: a.facing, rank:a.rank, attackAt:a.attackAt
-      })), waiting: this.pending.size, log: this.log.slice(), rain:this.rainState(), croc:{...this.croc},
+      })), waiting: this.pending.size, log: this.log.slice(), rain:this.rainState(), croc:structuredClone(this.croc),
       evolutions:this.evolutions.slice(), progressMessage:this.progressMessage }
   }
 }

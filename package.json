@@ -1,6 +1,6 @@
 {
   "name": "capy-wars",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -11,6 +11,7 @@
     "start": "tsx src/server/main.ts",
     "test": "vitest run",
     "test:visual": "node scripts/check-visuals.mjs",
+    "balance": "tsx scripts/balance.ts",
     "doctor": "node scripts/doctor.mjs"
   },
   "dependencies": {

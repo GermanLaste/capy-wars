@@ -1,0 +1,307 @@
+{
+  "version": 1,
+  "source": "simulator",
+  "session": "6a97b337-1e58-48e5-bd3e-27a933338827",
+  "seed": 571,
+  "events": {
+    "c2e8b994-c2ec-491d-8db4-2279a5508e1b": 1796677205785,
+    "c528fe76-00bf-4cfc-9d8c-ccda8840e118": 1796677206134,
+    "46093bd6-56b9-4935-be2c-4064ce603006": 1796677206281
+  },
+  "streaks": {
+    "22a153048f7ff542327fb393bbbf4858/834e366d-7db7-4a00-b331-75f5655a920e": {
+      "identity": "22a153048f7ff542327fb393bbbf4858",
+      "alias": "Capi 1",
+      "side": "capi",
+      "run": "6a97b337-1e58-48e5-bd3e-27a933338827",
+      "round": 3,
+      "design": "storm",
+      "first": 1796677205785,
+      "received": 1796677206134,
+      "partial": 3,
+      "count": 3,
+      "closed": true,
+      "status": "shown",
+      "shownAt": 1796677206145
+    },
+    "22a153048f7ff542327fb393bbbf4858/4a7b7006-79fa-4c9f-8762-9f75fe5c7427": {
+      "identity": "22a153048f7ff542327fb393bbbf4858",
+      "alias": "Capi 1",
+      "side": "capi",
+      "run": "6a97b337-1e58-48e5-bd3e-27a933338827",
+      "round": 3,
+      "design": "storm",
+      "first": 1796677206281,
+      "received": 1796677206281,
+      "partial": 3,
+      "count": 3,
+      "closed": true,
+      "status": "muted"
+    }
+  },
+  "duplicates": 1,
+  "rejected": 0,
+  "lastMain": 1796677206145,
+  "history": [
+    {
+      "type": "preset",
+      "scene": "gajo",
+      "tick": 5760,
+      "round": 3,
+      "run": "6a97b337-1e58-48e5-bd3e-27a933338827",
+      "seed": 571
+    },
+    {
+      "type": "control",
+      "run": "6a97b337-1e58-48e5-bd3e-27a933338827",
+      "round": 3,
+      "tick": 5941,
+      "action": "pause"
+    },
+    {
+      "type": "control",
+      "run": "6a97b337-1e58-48e5-bd3e-27a933338827",
+      "round": 3,
+      "tick": 5941,
+      "action": "resume"
+    },
+    {
+      "type": "gift",
+      "run": "6a97b337-1e58-48e5-bd3e-27a933338827",
+      "round": 3,
+      "source": "simulator",
+      "eventId": "c2e8b994-c2ec-491d-8db4-2279a5508e1b",
+      "participantKey": "22a153048f7ff542327fb393bbbf4858",
+      "streakId": "834e366d-7db7-4a00-b331-75f5655a920e",
+      "giftId": "sim-rosa",
+      "design": "storm",
+      "count": 3,
+      "stage": "partial",
+      "occurredAt": 1796677205785,
+      "receivedAt": 1796677205785,
+      "side": "capi"
+    },
+    {
+      "type": "gift",
+      "run": "6a97b337-1e58-48e5-bd3e-27a933338827",
+      "round": 3,
+      "source": "simulator",
+      "eventId": "c528fe76-00bf-4cfc-9d8c-ccda8840e118",
+      "participantKey": "22a153048f7ff542327fb393bbbf4858",
+      "streakId": "834e366d-7db7-4a00-b331-75f5655a920e",
+      "giftId": "sim-rosa",
+      "design": "storm",
+      "count": 3,
+      "stage": "final",
+      "occurredAt": 1796677206134,
+      "receivedAt": 1796677206134,
+      "side": "capi"
+    },
+    {
+      "type": "gift",
+      "run": "6a97b337-1e58-48e5-bd3e-27a933338827",
+      "round": 3,
+      "source": "simulator",
+      "eventId": "46093bd6-56b9-4935-be2c-4064ce603006",
+      "participantKey": "22a153048f7ff542327fb393bbbf4858",
+      "streakId": "4a7b7006-79fa-4c9f-8762-9f75fe5c7427",
+      "giftId": "sim-rosa",
+      "design": "storm",
+      "count": 3,
+      "stage": "final",
+      "occurredAt": 1796677206281,
+      "receivedAt": 1796677206281,
+      "side": "capi"
+    },
+    {
+      "type": "rehearse",
+      "run": "6a97b337-1e58-48e5-bd3e-27a933338827",
+      "round": 3,
+      "tick": 6166,
+      "alias": "Capi 1",
+      "command": "!capi"
+    }
+  ],
+  "rounds": {
+    "6a97b337-1e58-48e5-bd3e-27a933338827/3": {
+      "round": 3,
+      "run": "6a97b337-1e58-48e5-bd3e-27a933338827",
+      "winner": "capi",
+      "exhibition": false,
+      "score": {
+        "capi": 94,
+        "ganso": 0
+      },
+      "oranges": {
+        "capi": 10,
+        "ganso": 2
+      },
+      "cheers": {
+        "capi": 0,
+        "ganso": 0
+      },
+      "participants": [
+        {
+          "alias": "Capi 1",
+          "team": "capi"
+        },
+        {
+          "alias": "Capi 2",
+          "team": "capi"
+        },
+        {
+          "alias": "Capi 3",
+          "team": "capi"
+        },
+        {
+          "alias": "Capi 4",
+          "team": "capi"
+        },
+        {
+          "alias": "Capi 5",
+          "team": "capi"
+        },
+        {
+          "alias": "Capi 6",
+          "team": "capi"
+        },
+        {
+          "alias": "Capi 7",
+          "team": "capi"
+        },
+        {
+          "alias": "Ganso 1",
+          "team": "ganso"
+        },
+        {
+          "alias": "Ganso 2",
+          "team": "ganso"
+        },
+        {
+          "alias": "Ganso 3",
+          "team": "ganso"
+        }
+      ],
+      "event": "slice",
+      "croc": {
+        "phase": "unavailable",
+        "seconds": 0,
+        "hits": {
+          "capi": 0,
+          "ganso": 0
+        },
+        "goals": {
+          "capi": 1,
+          "ganso": 1
+        },
+        "winner": null
+      },
+      "orders": [
+        {
+          "window": 20,
+          "team": "capi",
+          "votes": {
+            "guardia": 0,
+            "atajo": 0,
+            "impulso": 0
+          },
+          "result": "Sin votos"
+        },
+        {
+          "window": 20,
+          "team": "ganso",
+          "votes": {
+            "guardia": 0,
+            "atajo": 0,
+            "impulso": 0
+          },
+          "result": "Sin votos"
+        },
+        {
+          "window": 72,
+          "team": "capi",
+          "votes": {
+            "guardia": 0,
+            "atajo": 0,
+            "impulso": 0
+          },
+          "result": "Sin votos"
+        },
+        {
+          "window": 72,
+          "team": "ganso",
+          "votes": {
+            "guardia": 0,
+            "atajo": 0,
+            "impulso": 0
+          },
+          "result": "Sin votos"
+        }
+      ],
+      "xp": [
+        {
+          "alias": "Capi 1",
+          "awarded": 10
+        },
+        {
+          "alias": "Capi 2",
+          "awarded": 10
+        },
+        {
+          "alias": "Capi 3",
+          "awarded": 10
+        },
+        {
+          "alias": "Capi 4",
+          "awarded": 10
+        },
+        {
+          "alias": "Capi 5",
+          "awarded": 10
+        },
+        {
+          "alias": "Capi 6",
+          "awarded": 10
+        },
+        {
+          "alias": "Capi 7",
+          "awarded": 10
+        },
+        {
+          "alias": "Ganso 1",
+          "awarded": 10
+        },
+        {
+          "alias": "Ganso 2",
+          "awarded": 10
+        },
+        {
+          "alias": "Ganso 3",
+          "awarded": 10
+        }
+      ]
+    }
+  },
+  "commandOffset": 440,
+  "summary": {
+    "unit": "regalos sintéticos",
+    "units": {
+      "capi": 6,
+      "ganso": 0,
+      "neutral": 0
+    },
+    "supporters": 1,
+    "rounds": 1,
+    "diagnostics": {
+      "partial": 0,
+      "waiting": 0,
+      "shown": 1,
+      "grouped": 0,
+      "expired": 0,
+      "muted": 1,
+      "neutral": 0,
+      "duplicates": 1,
+      "rejected": 0
+    }
+  }
+}

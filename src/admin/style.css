@@ -17,4 +17,9 @@
 .studio-tools textarea { width:100%; padding:9px; border:1px solid #bdc8b8; border-radius:7px; font:inherit; resize:vertical }
 .studio-tools .event-controls { margin-top:6px }
 .studio-tools details { margin-top:12px; font-size:13px }
+[hidden] {display:none!important}
 #roses { width:5rem }
+#design {width:100%;padding:9px;border:1px solid #bdc8b8;border-radius:7px;font:inherit;background:#fff}
+.studio-tools a {display:inline-block;color:#21554b;font-weight:700;margin:4px 0}
+
+[data-vote] img {width:1.3rem;vertical-align:middle;image-rendering:pixelated}

@@ -16,16 +16,17 @@
     </div>
     <div id="tug" aria-hidden="true"><i></i></div>
   </header>
-  <aside id="gift-rail" aria-label="Regalos de la sesión"><small>REGALOS</small><strong aria-label="Rosa activa tormenta">🌹 <b>=</b> ⛈️</strong><span class="storm-name">TORMENTA</span><ol id="donors"></ol></aside>
+  <aside id="gift-rail" aria-label="Regalos de la sesión"><small id="support-title">TRIBUNA</small><img id="support-crest" hidden alt=""><video id="support-video" muted playsinline aria-hidden="true" hidden></video><strong id="support-art" aria-hidden="true">🍊 🪶</strong><span id="support-detail" class="storm-name">APOYOS · 0 / 0</span><small id="combo"></small><ol id="donors"></ol></aside>
   <aside id="host-rail" aria-label="Carpincho locutor"><div class="host-face"><img src="/locutor-portrait.png" alt="Carpincho con auriculares"><img class="jaw" src="/locutor-habla-portrait.png" alt=""></div>
     <div class="host-name">RADIO TERMA</div><button id="audio-on" type="button">Activar voz</button>
     <div id="bubble" hidden><b id="speaker"></b><span id="quote"></span></div></aside>
-  <div id="storm-fx" aria-hidden="true"></div>
   <div id="objective"><strong id="objective-title">ISLOTE EN DISPUTA</strong><small id="control-time" hidden></small></div>
   <div id="boss-status" hidden>
     <img src="/croc.png" alt="">
-    <div><strong>COCODRILO</strong><small id="boss-health-text"></small>
-      <progress id="boss-health" max="30" value="30" aria-label="Vida del cocodrilo"></progress></div>
+    <div id="shared-boss" hidden><strong>Salud del cocodrilo</strong><progress id="shared-meter" max="1" value="0"></progress></div>
+    <div id="team-meters" class="meters"><strong>Salpicones por bando</strong>
+      <label>Capis <b id="hits-capi"></b><progress id="meter-capi" max="1" value="0"></progress></label>
+      <label>Gansos <b id="hits-ganso"></b><progress id="meter-ganso" max="1" value="0"></progress></label></div>
   </div>
   <div id="notice" role="status" hidden>
     <img id="notice-icon" alt="" src="/orange-portrait.png">
@@ -35,6 +36,7 @@
     <div class="join-title"><span></span>Elegí tu equipo<span></span></div>
     <div class="commands"><div class="command cap"><img src="/capi-portrait.png" alt=""><b>!capi</b></div>
     <div class="command goose"><b>!ganso</b><img src="/ganso-portrait.png" alt=""></div></div>
+    <div id="order-stock"></div><div id="rematch" hidden></div>
     <div class="meta"><span id="mode">MODO PRUEBA</span><span id="event-timer">LLUVIA EN 0:40</span><span><img src="/orange-portrait.png" alt=""><span id="fruit">Naranjas · 0 / 0 · desempate</span></span></div>
   </footer>
   <script type="module" src="/src/overlay/main.ts"></script>

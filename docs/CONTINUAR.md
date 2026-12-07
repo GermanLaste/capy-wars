@@ -1,5 +1,5 @@
-# Prompt para retomar CAPY WARS
+# Retomar CAPY WARS
 
-Abrí el repositorio privado GermanLaste/capy-wars en la carpeta CAPY_WARS. Revisá git status, la última etiqueta, AGENTS.md y docs/ESTADO.md. CAPY_WARS_MASTER.md es la única especificación. Leé solo los apartados necesarios.
+Abrí el repositorio privado `GermanLaste/capy-wars` como proyecto local en Codex. Consultá [el estado de trabajo](ESTADO.md) para ubicar la versión jugable y el primer bloque pendiente.
 
-Para desarrollar, seguí el orden de trabajo del apartado 4 del maestro v1.6. Consultá docs/ESTADO.md para identificar la versión jugable actual. El aporte gratuito al jefe, el rediseño de la cancha y la cabina de ensayo ya tienen implementación y pruebas. Continuá con los incrementos locales dentro del alcance acordado, preservá los perfiles y actualizá docs/ESTADO.md con evidencia y el siguiente criterio. Las decisiones comerciales y las tareas de cuenta del dueño figuran en los apartados 5 y 6.
+Para consultar el alcance contratado de B y C local, leé el [ultra prompt de implementación](PROMPT_ULTRA_CAPY_WARS.md). El [prompt original](../CAPY_WARS_MASTER.md#prompt-de-arranque-para-gpt-62-astra) documenta el arranque del bloque A. Aplicá los [criterios de aceptación](../CAPY_WARS_MASTER.md#4-mvp-por-fases-y-criterios-de-aceptación) del maestro y reemplazá la nota de estado con la evidencia al cerrar el bloque.

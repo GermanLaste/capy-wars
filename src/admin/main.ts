@@ -1,24 +1,27 @@
 import './style.css'
 import { connect, clock, phases } from '../contracts/live'
-import type { Snapshot } from '../contracts/arena'
+import { teams, names, type Snapshot } from '../contracts/arena'
+import { studioAction } from '../contracts/studio'
 import { profile } from '../contracts/progress'
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
 let token='', online=false, busy=false, state:Snapshot|undefined
 function feedback(text:string,error=false){el('feedback').textContent=text;el('feedback').classList.toggle('error',error)}
 function buttons(){
-  for (const id of ['read','skip','clear','voice','gift']) {
-    const requiresRunning = id==='read' || id==='gift'
+  for (const id of ['read','skip','clear','voice','gift','partial','repeat','cheer','aliases','effects']) {
+    const requiresRunning = id==='read' || id==='cheer'
     const control=el(id) as HTMLButtonElement
-    control.disabled=!online || !token || busy || (requiresRunning && !!state?.paused)
+    control.disabled=(id==='repeat' && !lastGift) || !online || !token || busy || (requiresRunning && !!state?.paused)
   }
+  el('votes').hidden=!state?.tactics.open
+  for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-vote]'))) b.disabled=!online || !token || busy || !!state?.paused
   const splash = el('splash') as HTMLButtonElement
   splash.hidden = state?.croc.phase !== 'active'
   splash.disabled = !online || !token || busy || !!state?.paused;
   (el('rain') as HTMLButtonElement).disabled = !online || !token || busy || !!state?.paused ||
-    state?.phase !== 'disputar' || state.rain?.phase !== 'scheduled';
+    !state?.canAdvance || state.rain?.phase !== 'scheduled';
   (el('croc') as HTMLButtonElement).disabled = !online || !token || busy || !!state?.paused ||
-    state?.phase !== 'disputar' || state.croc?.phase !== 'scheduled'
+    !state?.canAdvance || state.croc?.phase !== 'scheduled'
   for(const id of ['pause','crowd','submit','rehearse'])
     (el(id) as HTMLButtonElement).disabled=!online || !token || busy || (id!=='pause' && !!state?.paused)
 }
@@ -38,6 +41,7 @@ async function send(path:string,payload:object){
     const data=await result.json()
     feedback(data.text,!result.ok)
     if (result.ok && (path==='command' || path==='rehearse')) await readProfile()
+    return result.ok
   }catch{feedback('Se interrumpió la conexión con el juego.',true)}
   finally{busy=false;buttons()}
 }
@@ -76,13 +80,60 @@ input('alias').oninput=()=>{
 }
 el('rehearse').onclick=()=>void send('rehearse',{alias:input('alias').value.trim(),command:input('cmd').value.trim().toLowerCase()})
 el('join').onsubmit=e=>{e.preventDefault();void send('command',{alias:input('alias').value.trim(), command:input('cmd').value.trim().toLowerCase()})}
+for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-vote]')))
+  b.onclick=()=>void send('command',{alias:input('alias').value.trim(),command:'!'+b.dataset.vote})
+el('aliases').onclick=()=>void send('studio',{action:state?.studio?.aliasesHidden?'aliases-on':'aliases-off'})
+el('effects').onclick=()=>void send('studio',{action:state?.studio?.effectsEnabled?'effects-off':'effects-on'})
 el('splash').onclick=()=>void send('command',{alias:input('alias').value.trim(),command:'!salpicar'})
 el('pause').onclick=()=>void send('control',{action:state?.paused?'resume':'pause'})
 el('crowd').onclick=()=>void send('control',{action:'crowd'})
 el('rain').onclick=()=>void send('control',{action:'rain'})
 el('croc').onclick=()=>void send('control',{action:'croc'})
 el('read').onclick=()=>void send('studio',{action:'read',alias:input('alias').value.trim(),text:input('comment').value.trim()})
-el('gift').onclick=()=>void send('studio',{action:'gift',alias:input('alias').value.trim(),count:Number(input('roses').value),eventId:crypto.randomUUID()})
+let draftSession=''
+type Draft={alias:string,design:string,id:string,count:number}
+let streak:Draft|undefined
+let lastGift:object|undefined
+function saveDraft(){
+  try{sessionStorage.setItem('capy-tribuna',JSON.stringify({session:draftSession,streak,lastGift}))}catch{}
+}
+function restoreDraft(session:string){
+  if(session===draftSession)return
+  draftSession=session;streak=undefined;lastGift=undefined
+  try{
+    const saved=JSON.parse(sessionStorage.getItem('capy-tribuna')??'null')
+    if(saved?.session!==session)return
+    if(saved.lastGift && studioAction.safeParse(saved.lastGift).success)lastGift=saved.lastGift
+    if(saved.streak){
+      const d=saved.streak
+      if(studioAction.safeParse({action:'gift',alias:d.alias,design:d.design,count:d.count,eventId:d.id}).success){
+        streak=d;input('alias').value=d.alias;input('design').value=d.design;input('roses').value=String(d.count)
+      }
+    }
+  }catch{}
+}
+async function gift(partial:boolean){
+  if(busy)return
+  if(!state?.support){
+    await send('studio',{action:'gift',alias:input('alias').value.trim(),count:Number(input('roses').value),eventId:crypto.randomUUID()})
+    return
+  }
+  const source=streak??{alias:input('alias').value.trim(),design:input('design').value,id:crypto.randomUUID(),count:1}
+  const event={action:'gift',alias:source.alias,count:Number(input('roses').value),eventId:crypto.randomUUID(),
+    streak:source.id,giftId:({storm:'sim-rosa',wave:'sim-ola',flag:'sim-bandera',parade:'sim-desfile'} as Record<string,string>)[source.design],design:source.design,stage:partial?'partial':'final'}
+  if(!studioAction.safeParse(event).success){feedback('Revisá el alias y elegí entre 1 y 99 unidades.',true);return}
+  // A retry after a lost response must use the same streak, even after reloading.
+  streak={...source,count:event.count}
+  saveDraft()
+  if(await send('studio',event)){
+    if(!partial){streak=undefined;lastGift=event}
+    saveDraft();buttons()
+  }
+}
+el('cheer').onclick=()=>void send('command',{alias:input('alias').value.trim(),command:'!alentar'})
+el('gift').onclick=()=>void gift(false)
+el('partial').onclick=()=>void gift(true)
+el('repeat').onclick=()=>{if(lastGift)void send('studio',lastGift)}
 for(const action of ['skip','clear']) el(action).onclick=()=>void send('studio',{action})
 el('voice').onclick=()=>void send('studio',{action:state?.studio?.muted?'unmute':'mute'})
 let lastGiftRevision=''
@@ -103,12 +154,24 @@ connect(s=>{
   el('save-warning').textContent=s.progressMessage || ''
   el('save-warning').hidden=!s.progressMessage
   if(s.studio){
+    el('aliases').textContent=s.studio.aliasesHidden?'Mostrar alias':'Ocultar alias'
+    el('effects').textContent=s.studio.effectsEnabled?'Desactivar efectos':'Activar efectos'
     el('voice').textContent=s.studio.muted?'Activar voz':'Silenciar'
     el('studio-status').textContent=(s.studio.comment?'Al aire · '+s.studio.comment.alias:'Cabina lista')+' · En cola: '+s.studio.queued
-    const revision=s.studio.session+'/'+s.studio.storm
+    const v=s.support
+    el('support-info').textContent=v?'Capibaras '+v.totals.capi+' · Gansos '+v.totals.ganso+' · Sin bando '+v.totals.neutral+(v.partial?' · Combo pendiente ×'+v.partial:''):''
+    restoreDraft(v?.session??s.studio.session)
+    const revision=s.studio.session+'/'+(v?.revision??s.studio.storm)
     if(lastGiftRevision!==revision && (el('gift-summary') as HTMLDetailsElement).open)void updateGiftList()
     lastGiftRevision=revision
   }
+  for(const id of ['cheer','design','partial','repeat','aliases','export-session','design-caption'])el(id).hidden=!s.support
+  el('order-info').hidden=!!s.legacyBoss
+  el('order-info').textContent=teams.map(team=>{
+    const votes=s.tactics.votes[team]
+    const detail=s.tactics.open ? ' · 🛡 '+votes.guardia+' 🐾 '+votes.atajo+' 💧 '+votes.impulso : ''
+    return names[team]+' · depósito '+s.tactics.stock[team]+'/1'+detail
+  }).join('  |  ')
   state=s;el('round').textContent=String(s.roundId).padStart(2,'0')
   el('timer').textContent=clock(s.left);el('round-phase').textContent=s.paused?'En pausa':phases[s.phase]
   el('pause').textContent=s.paused?'Reanudar ronda':'Pausar ronda'

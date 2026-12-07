@@ -1,4 +1,7 @@
 [
+  {"id": "order.guardia", "file": "orden-guardia.png", "w": 96, "h": 96, "alpha": true, "source": "scripts/assets.mjs"},
+  {"id": "order.atajo", "file": "orden-atajo.png", "w": 96, "h": 96, "alpha": true, "source": "scripts/assets.mjs"},
+  {"id": "order.impulso", "file": "orden-impulso.png", "w": 96, "h": 96, "alpha": true, "source": "scripts/assets.mjs"},
   { "id": "ui.host", "file": "locutor-portrait.png", "w": 192, "h": 192, "alpha": true, "source": "scripts/portraits.mjs" },
   { "id": "ui.host.speaking", "file": "locutor-habla-portrait.png", "w": 192, "h": 192, "alpha": true, "source": "scripts/portraits.mjs" },
   { "id": "boss.croc", "file": "croc.png", "w": 512, "h": 512, "alpha": true, "source": "scripts/assets.mjs" },

@@ -45,7 +45,7 @@ try {
   await startService()
   browser = await chromium.launch({executablePath,headless:true})
   const ctx = await browser.newContext({viewport:{width:390,height:700},reducedMotion:'reduce'})
-  const admin = await ctx.newPage(), arena = await ctx.newPage(), crocodile = await ctx.newPage()
+  const admin = await ctx.newPage(), arena = await ctx.newPage()
   async function recordArena(name) {
     if (!process.env.CAPY_VIDEO) return async()=>{}
     const dir='artifacts/visual'
@@ -61,27 +61,11 @@ try {
     }
   }
   const errors = []
-  for(const tab of [admin,arena,crocodile]) tab.on('pageerror',e=>errors.push(e.message))
-  const crocSnapshot = {
-    seq:1,roundId:2,phase:'disputar',left:50,time:60,paused:false,
-    score:{capi:12,ganso:10},oranges:{capi:0,ganso:0},boost:{capi:0,ganso:0},
-    control:'capi',controlSeconds:5,winner:null,units:[],log:[],waiting:0,
-    rain:{phase:'finished',seconds:0,drops:[]},
-    croc:{phase:'active',seconds:14,health:21,maxHealth:30},evolutions:[],progressMessage:''
-  }
-  await crocodile.routeWebSocket('**/stream',socket=>socket.send(JSON.stringify(crocSnapshot)))
+  for(const tab of [admin,arena]) tab.on('pageerror',e=>errors.push(e.message))
   await admin.goto(origin+'/admin')
   await arena.goto(origin+'/overlay')
-  await crocodile.goto(origin+'/overlay')
   await arena.locator('#scene[data-ready=true]').waitFor()
-  await crocodile.getByText('¡DERRIBEN AL JEFE!',{exact:true}).waitFor()
-  await crocodile.locator('#boss-status:not([hidden])').waitFor()
-  assert.deepEqual(await crocodile.locator('#boss-health').evaluate(el=>[el.value,el.max]),[21,30])
-  assert.equal(await crocodile.locator('#boss-status img').evaluate(img=>img.naturalWidth),512)
-  assert.match(await crocodile.locator('#event-timer').innerText(),/INVASIÓN/)
-  assert.match(await crocodile.locator('#control-time').innerText(),/CONGELADO/)
   await mkdir('artifacts/visual',{recursive:true})
-  await crocodile.screenshot({path:'artifacts/visual/cocodrilo.png'})
   await admin.getByLabel('Nombre del espectador').fill('Naranja')
   const hasVoice = await arena.evaluate(()=>window.speechSynthesis?.getVoices().some(v=>v.localService && /^es/i.test(v.lang)))
   if(hasVoice){
@@ -92,17 +76,22 @@ try {
   await admin.locator('#comment').fill('¡Vamos, carpinchos!')
   await admin.getByRole('button',{name:'Aprobar y leer'}).click()
   await arena.locator('#quote').getByText('¡Vamos, carpinchos!').waitFor()
+  await admin.locator('#submit').click()
   await admin.locator('#roses').fill('3')
   await admin.locator('#gift').click()
   await arena.locator('#donors li').filter({hasText:'Naranja'}).getByText('🌹×3',{exact:true}).waitFor()
   await arena.locator('#field.storm').waitFor()
   await arena.screenshot({path:'artifacts/visual/cabina.png'})
+  await admin.getByRole('button',{name:'Desactivar efectos'}).click()
+  await arena.locator('#field.effects-off').waitFor()
+  await admin.getByRole('button',{name:'Activar efectos'}).click()
+  await arena.locator('#field.effects-off').waitFor({state:'hidden'})
   await admin.locator('#clear').click()
   await arena.locator('#bubble').waitFor({state:'hidden'})
   assert.match(await arena.locator('#event-timer').innerText(),/LLUVIA EN/)
-  const send = admin.getByRole('button',{name:'Enviar'})
+  const send = admin.locator('#submit')
   await send.click()
-  await arena.getByText('Naranja',{exact:true}).waitFor()
+  await arena.locator('#donors').getByText('Naranja',{exact:true}).waitFor()
   await mkdir('artifacts/visual',{recursive:true})
   await arena.screenshot({path:'artifacts/visual/entrada.png'})
   await send.click()
@@ -112,6 +101,12 @@ try {
   await arena.locator('#scene[data-units="53"]').waitFor()
   await arena.getByText('FIN DE RONDA',{exact:true}).waitFor({timeout:20000})
   assert.equal(await arena.locator('#scene').getAttribute('data-camera'),'arena')
+  await admin.getByRole('button',{name:'Guardia',exact:false}).click({timeout:40000})
+  await admin.getByText('Votaste guardia para Capibaras.').waitFor()
+  await arena.getByText('!guardia · !atajo · !impulso').waitFor()
+  await arena.screenshot({path:'artifacts/visual/votacion.png'})
+  await arena.getByText(/^Capis · /).waitFor({timeout:10000})
+  assert.match(await arena.locator('#notice-kind').innerText(),/GANSOS · SIN VOTOS/)
   const finishCrowd=await recordArena('cancha-50')
   await admin.getByRole('button',{name:/Adelantar lluvia/}).click({timeout:18000})
   await arena.getByText('Lluvia de naranjas',{exact:true}).waitFor()
@@ -139,11 +134,12 @@ try {
       await admin.locator('#croc:enabled').waitFor({timeout:35000})
       const finishSolo=await recordArena('cancha-solo')
       await admin.getByRole('button',{name:/Adelantar cocodrilo/}).click()
-      await admin.locator('#splash').click({timeout:8000})
-      await arena.getByText(/Naranja SALPICÓ|Naranja DIO EL ÚLTIMO SALPICÓN/).waitFor()
-      await arena.screenshot({path:'artifacts/visual/salpicar.png'})
+      await arena.getByText('¿Quién espanta al cocodrilo?').waitFor({timeout:45000})
+      for(const team of ['capi','ganso']) assert.deepEqual(await arena.locator('#meter-'+team).evaluate(el=>[el.value,el.max]),[0,1])
+      await arena.screenshot({path:'artifacts/visual/cocodrilo.png'})
       await admin.locator('#splash').click()
-      await admin.getByText('Ya salpicaste en esta invasión.').waitFor()
+      await arena.getByText('Capibaras ganan Guardia').waitFor()
+      await arena.screenshot({path:'artifacts/visual/salpicar.png'})
       if(process.env.CAPY_VIDEO)await delay(3500)
       await finishSolo()
     }
@@ -160,10 +156,12 @@ try {
   await stopService()
   await startService()
   await admin.reload(); await arena.reload()
+  await arena.locator('#scene[data-units="2"]').waitFor()
   await admin.getByLabel('Nombre del espectador').fill('NARANJA')
   await admin.getByText(/NARANJA · 100 XP ·/).waitFor()
   await admin.locator('.pick[data-command="!ganso"]').click()
   await send.click()
+  await admin.getByText('NARANJA se unió a Gansos.',{exact:true}).waitFor()
   await arena.getByText('ENTRÓ A GANSOS · LEGENDARIO',{exact:true}).waitFor()
   assert.deepEqual(errors,[])
   console.log('Panel y overlay verificados: cabina, tormenta, salpicón, cámara fija, lluvia, pausa, evoluciones y persistencia.')

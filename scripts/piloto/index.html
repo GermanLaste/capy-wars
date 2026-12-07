@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CAPY WARS · Ensayo en la arena</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#142e2c;color:#f6f4e6;font:16px/1.45 'Segoe UI',sans-serif}main{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:clamp(20px,4vw,64px);padding:12px}.arena{position:relative;width:min(50vw,54vh);aspect-ratio:9/16;flex:none;overflow:hidden;border-radius:8px}.arena iframe{width:100%;height:100%;border:0}section{width:min(420px,41vw)}h1{font-size:clamp(22px,3vw,38px);margin:0 0 6px}h2{font-size:18px;margin:18px 0 6px}p{margin:0 0 12px}#message{background:#254641;border-left:4px solid #ffbf63;padding:12px;min-height:76px;font-size:18px}small,.muted{color:#c5d6cd}.row{display:flex;gap:6px;flex-wrap:wrap}button,a{color:#fff6d7}button,input{border:1px solid #7b9c90;border-radius:7px;background:#284d49;padding:7px 10px;font:inherit}input{color:white;width:100%;margin:2px 0 6px}button{cursor:pointer}button[aria-pressed=true]{background:#ffd491;color:#213935;border-color:#ffd491;font-weight:700}button:disabled{opacity:.5}.meta{font-variant-numeric:tabular-nums}#log{height:70px;overflow:auto;margin:5px 0 14px;padding-left:20px;font-size:14px}@media(max-width:650px){main{flex-direction:column;align-items:center}.arena{width:min(88vw,48vh)}section{width:min(94vw,440px)}}
+#legacy-clip{position:absolute;left:1.94%;top:18.12%;width:24.45%;pointer-events:none}
+</style></head><body><main><div class="arena"><iframe id="arena" src="/overlay" title="Partida del simulador en directo"></iframe><video id="legacy-clip" muted playsinline hidden></video></div>
+<section><small>SIMULADOR LOCAL · CHAT Y REGALOS DE PRUEBA</small><h1 id="title">Ensayo en la arena</h1><p id="message" aria-live="polite">Conectando con el estanque…</p>
+<div class="row" aria-label="Repetir una escena"><button data-scene="orden">Votar una Guardia</button><button data-scene="revancha">Cierre de revancha</button><button data-scene="ola">Ola inmediata</button><button data-scene="bandera">Bandera diferida</button><button data-scene="gajo">Gajo a la deriva</button><button data-scene="libre">Ronda libre</button></div>
+<h2>Chat de prueba</h2><label for="alias">Nombre en la arena</label><input id="alias" maxlength="24" value="Visitante"><div class="row"><button data-cmd="!capi">!capi</button><button data-cmd="!ganso">!ganso</button><button data-cmd="!alentar">!alentar</button><button data-cmd="!salpicar">!salpicar</button><button data-cmd="!guardia">!guardia</button></div>
+<p id="reply" role="status"></p><p class="meta" id="stats"></p><ol id="log"></ol><div class="row"><button id="pause">Pausar</button><a href="/admin" target="_blank" rel="noopener">Panel del operador ↗</a></div></section></main>
+<script type="module">
+const $=id=>document.getElementById(id), legacyClip=$('legacy-clip');
+let legacyCue='';
+function legacyEffects(s){
+ const old=!s.support;
+ for(const selector of ['[data-scene="gajo"]','[data-scene="orden"]','[data-cmd="!alentar"]'])document.querySelector(selector).hidden=old;
+ const name=s.pilot, at=name==='ola'?177:180;
+ const show=old && (name==='ola'||name==='bandera') && s.studio.storm>0 && s.time>=at && s.time<at+2 && (name==='ola'||s.croc.winner);
+ if(!show){if(!legacyClip.hidden){legacyClip.hidden=true;legacyClip.pause()}return}
+ const key=s.studio.session+'/'+name;
+ if(legacyCue!==key){legacyCue=key;legacyClip.src='/ensayo/'+name+'.webm';legacyClip.currentTime=Math.max(0,s.time-at)}
+ legacyClip.hidden=false;
+ if(s.paused)legacyClip.pause();else if(legacyClip.paused&&!legacyClip.ended)legacyClip.play().catch(()=>{});
+}
+
+const labels={orden:'Guardia del equipo',revancha:'Cierre de revancha',ola:'Ola inmediata',bandera:'Bandera diferida',gajo:'Gajo a la deriva',libre:'Ronda libre'};
+let token='',state=null,session='',scene='',lastLog='',busy=false,online=false;
+function controls(){for(const b of document.querySelectorAll('button'))b.disabled=busy||!online||!token}
+async function auth(){const r=await fetch('/api/session',{headers:{'x-capy-panel':'local'},cache:'no-store'});if(!r.ok)throw Error('El panel no pudo iniciar sesión.');token=(await r.json()).token;controls()}
+async function send(route,data){busy=true;controls();try{const r=await fetch('/api/'+route,{method:'POST',headers:{'content-type':'application/json','x-capy-session':token},body:JSON.stringify(data)});const result=await r.json();$('reply').textContent=result.text;if(!r.ok)throw Error(result.text)}catch(e){$('reply').textContent=e.message}finally{busy=false;controls()}}
+for(const b of document.querySelectorAll('[data-scene]'))b.onclick=()=>send('ensayo',{scene:b.dataset.scene});
+for(const b of document.querySelectorAll('[data-cmd]'))b.onclick=()=>send('command',{alias:$('alias').value.trim(),command:b.dataset.cmd});
+$('pause').onclick=()=>send('control',{action:state?.paused?'resume':'pause'});
+function render(s){
+ state=s;legacyEffects(s);
+ if(session!==s.studio.session){session=s.studio.session;scene=s.pilot;lastLog=''}
+ const title=labels[scene]||'Ensayo en la arena';$('title').textContent=title;
+ for(const b of document.querySelectorAll('[data-scene]'))b.setAttribute('aria-pressed',String(b.dataset.scene===scene));
+ const result=s.croc.winner==='ganso'?'Los Gansos ganaron la Guardia.':s.croc.winner==='capi'?'Los Capibaras ganaron la Guardia.':'';
+ const giftScene=scene==='ola'||scene==='bandera';
+ let message='Escribí !capi o !ganso para entrar. El equipo con más presencia efectiva en el islote suma puntos.';
+ if(scene==='orden')message=s.tactics.open?'Con Capi 1 podés votar !guardia. El bando ya tiene una orden en el depósito.':s.tactics.result.capi==='guardia'?'Los Capibaras gastaron una orden. El escudo marca a los aliados que recibieron Guardia.':'Se acerca la segunda votación. Usá Capi 1 para elegir la Guardia del equipo.';
+ if(scene==='gajo')message=s.slice?.phase==='active'?'El gajo es el único objetivo que suma. Mirá dónde se juntan los dos equipos.':s.slice?.phase==='finished'?'Terminó el traslado. El centro vuelve a dar puntos.':'Mirá la flecha. El objetivo va a cambiar de lugar.';
+ if(scene==='revancha')message=s.roundId>1?'Empezó la siguiente ronda. Quienes reservaron equipo ya están en la arena.':s.phase==='celebrar'?'Mirá la contribución del equipo que perdió. Si elegís bando ahora, tu personaje entra en la siguiente ronda.':'Quedan pocos segundos. Mirá el marcador y cuánta fruta entregó cada equipo.';
+ if(giftScene&&s.time<189){message=s.time<176?'Se acerca el cocodrilo. Los equipos ya están inscritos.':s.time<177?'El cocodrilo entró. Se abrió !salpicar.':s.time<179?(scene==='ola'?'Llegó una rosa de prueba. La ola aparece mientras el cocodrilo sigue en juego.':'Llegó la misma rosa de prueba. La bandera espera el resultado.'):(result+' '+(scene==='bandera'?'La bandera agradece después de la jugada.':'La ola ya terminó. Mirá quién ganó el evento.'))}
+ $('message').textContent=s.paused?'Ronda en pausa. Reanudá para seguir desde este instante.':message;
+ $('stats').textContent='Ronda '+s.roundId+' · Participantes '+s.units.filter(u=>!u.npc).length+' · Regalos '+(s.support?Object.values(s.support.totals).reduce((n,g)=>n+g,0):s.studio.gifts.reduce((n,g)=>n+g.count,0))+' · Reservas '+s.waiting;
+ const log=s.log.slice(0,3).map(e=>e.text).join('\n');if(log!==lastLog){lastLog=log;$('log').replaceChildren(...log.split('\n').map(t=>{const li=document.createElement('li');li.textContent=t;return li}))}
+ $('pause').textContent=s.paused?'Reanudar':'Pausar';
+}
+function connect(){const ws=new WebSocket('ws://'+location.host+'/stream');ws.onmessage=e=>{online=true;render(JSON.parse(e.data));controls()};ws.onclose=()=>{online=false;controls();legacyClip.hidden=true;legacyClip.pause();$('message').textContent='Reconectando con la arena…';setTimeout(()=>{auth().catch(()=>{});connect()},900)}}
+controls();auth().catch(e=>{$('reply').textContent=e.message});connect()
+</script></body></html>
