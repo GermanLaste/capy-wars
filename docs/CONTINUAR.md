@@ -2,4 +2,4 @@
 
 Abrí el repositorio privado GermanLaste/capy-wars en la carpeta CAPY_WARS. Revisá git status, la última etiqueta, AGENTS.md y docs/ESTADO.md. CAPY_WARS_MASTER.md es la única especificación. Leé solo los apartados necesarios.
 
-El próximo bloque empieza con la propuesta del dueño para el aspecto del juego, el ritmo de la ronda y cómo se perciben las recompensas en el overlay. Tomá la versión 0.3.0 del simulador como referencia y verificá su respaldo en el repositorio privado antes de aplicar el rediseño. Preservá los perfiles locales. Al cerrar cada incremento, probá el panel y el overlay y actualizá docs/ESTADO.md.
+Para desarrollar, seguí el orden de trabajo del apartado 4 del maestro v1.6. Consultá docs/ESTADO.md para identificar la versión jugable actual. El aporte gratuito al jefe, el rediseño de la cancha y la cabina de ensayo ya tienen implementación y pruebas. Continuá con los incrementos locales dentro del alcance acordado, preservá los perfiles y actualizá docs/ESTADO.md con evidencia y el siguiente criterio. Las decisiones comerciales y las tareas de cuenta del dueño figuran en los apartados 5 y 6.

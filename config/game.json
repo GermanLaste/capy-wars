@@ -15,5 +15,8 @@
   "crocDuration": 18,
   "crocWarning": 3,
   "crocHealth": 30,
+  "crocBaseHealth": 6,
+  "crocHealthPerParticipant": 2,
+  "splashDamage": 6,
   "crocDamageDivisor": 4
 }

@@ -2,7 +2,7 @@ import { createCanvas, Path2D } from '@napi-rs/canvas'
 import { writeFile } from 'node:fs/promises'
 
 export async function drawPortraits(directory) {
-  for (const subject of ['capi', 'ganso', 'orange']) {
+  for (const subject of ['capi', 'ganso', 'orange', 'locutor', 'locutor-habla']) {
     const canvas = createCanvas(192,192)
     const g = canvas.getContext('2d')
     g.scale(1.5,1.5)
@@ -26,7 +26,7 @@ export async function drawPortraits(directory) {
       oval(9,10,1,1,'#cb5929'); oval(12,7,1,1,'#cb5929')
       g.restore()
     }
-    if (subject === 'capi') {
+    if (subject === 'capi' || subject.startsWith('locutor')) {
       shape('M8 122 Q5 97 24 79 Q21 60 31 43 Q25 23 36 22 Q46 21 50 36 Q61 31 73 35 Q74 22 84 24 Q95 27 89 42 Q100 48 105 62 Q122 66 123 79 Q124 96 103 101 Q98 112 91 122Z','#bd7947')
       shape('M20 110 Q34 91 49 89 Q61 83 72 74 Q74 63 89 62 Q99 61 105 66 Q121 69 120 82 Q118 94 102 97 Q92 110 83 115 Q54 122 31 118Z','#e6ac70',null)
       shape('M32 41 Q29 29 36 28 Q41 27 44 37Z','#dc9571',null)
@@ -39,7 +39,14 @@ export async function drawPortraits(directory) {
       shape('M17 95 Q39 107 69 101 L59 116 Q34 119 14 108Z','#238e78')
       shape('M47 113 L54 122 L73 120 L63 108Z','#70cf9c')
       shape('M17 96 Q34 107 53 105',null,'#8ce4a5',2)
-      orange(63,27,.78)
+      if (subject.startsWith('locutor')) {
+        shape('M31 61 C14 27 40 10 63 15 Q85 17 90 41',null,ink,8)
+        shape('M31 61 C16 28 40 13 63 17 Q83 20 88 39',null,'#65cebf',4)
+        shape('M24 49 Q30 43 38 48 L42 66 Q40 73 31 73 Q25 72 23 66Z','#26465a')
+        shape('M31 69 Q42 87 69 87',null,ink,3)
+        oval(72,86,7,4,'#244752')
+        if(subject==='locutor-habla') oval(103,84,6,3.8,'#704333')
+      } else orange(63,27,.78)
     } else if (subject === 'ganso') {
       shape('M23 123 Q27 101 43 89 Q49 79 42 66 Q33 51 40 37 Q50 18 76 20 Q100 21 106 40 Q112 52 102 66 Q91 75 87 81 Q87 94 103 103 L117 120 Q75 129 23 123Z','#fff2cc')
       shape('M43 65 Q52 72 69 73 Q81 73 89 70 Q76 82 81 92 Q83 100 94 106 Q74 108 61 98 Q52 90 52 79Z','#c3d6c5',null)

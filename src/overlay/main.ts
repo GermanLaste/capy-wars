@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import './style.css'
-import { center, names, type Snapshot, type Unit } from '../contracts/arena'
+import { renderStudio, disconnectStudio } from './studio'
+import { center, names, roleHealth, type Snapshot, type Unit } from '../contracts/arena'
 import { clock, connect, phases } from '../contracts/live'
 import settings from '../../config/game.json'
 
@@ -33,10 +34,11 @@ function announcement(s: Snapshot) {
     caption = 'TREGUA EN ' + clock(s.croc.seconds)
   } else if (s.croc.phase === 'active') {
     kind = 'croc'; icon = 'croc'; title = '¡DERRIBEN AL JEFE!'
-    caption = 'TREGUA · ' + clock(s.croc.seconds)
+    const splash = s.croc.splash
+    caption = splash && s.time-splash.at < 3 ? splash.alias+' SALPICÓ · '+splash.count+' 💧' : '!SALPICAR · '+clock(s.croc.seconds)
   } else if (s.croc.phase === 'defeated' && s.croc.seconds > 0) {
     kind = 'croc'; icon = 'croc'; title = '¡COCODRILO DERROTADO!'
-    caption = 'AMBAS BASES RECIBEN REFUERZO'
+    caption = s.croc.splash?.final ? s.croc.splash.alias+' DIO EL ÚLTIMO SALPICÓN' : 'AMBAS BASES RECIBEN REFUERZO'
   } else if (s.croc.phase === 'escaped' && s.croc.seconds > 0) {
     kind = 'croc'; icon = 'croc'; title = 'EL COCODRILO ESCAPÓ'
     caption = 'SIN REFUERZO'
@@ -75,9 +77,10 @@ class Pond extends Phaser.Scene {
   private fruit = new Map<number, Phaser.GameObjects.Image>()
   private crocodile?: CrocodileFigure
   private ring!: Phaser.GameObjects.Ellipse
+  private crowdSeats: {image:Phaser.GameObjects.Image, team:Unit['team'], restY:number}[] = []
   private round = -1
   private lastTime = -1
-  private focusReturn?: Phaser.Time.TimerEvent
+  private ink!: Phaser.GameObjects.Graphics
 
   preload() {
     this.load.image('pond','/pond.png')
@@ -91,32 +94,18 @@ class Pond extends Phaser.Scene {
   create() {
     this.add.image(0,0,'pond').setOrigin(0).setDisplaySize(360,640)
     this.ring = this.add.ellipse(center.x,center.y,114,54).setDepth(1)
-    this.cameras.main.setZoom(1.32).centerOn(center.x,center.y)
-    find('scene').dataset.ready = 'true'
-    find('scene').dataset.camera = 'arena'
-  }
-  private focusCombat(x: number, y: number) {
-    const camera = this.cameras.main
-    const scene = find('scene')
-    const alreadyFocused = !!this.focusReturn
-    this.focusReturn?.remove(false)
-    if (!alreadyFocused) {
-      if (reduced.matches) camera.centerOn(x,y).setZoom(1.85)
-      else {
-        camera.pan(x,y,180,'Sine.easeInOut',true)
-        camera.zoomTo(1.85,180,'Sine.easeInOut',true)
+    for(const [side,team] of [[-1,'capi'],[1,'ganso']] as const) {
+      for(let seat=0;seat<3;seat++){
+        const x=center.x+side*(67-seat*3), y=center.y-7+seat*8
+        const image=this.add.image(x,y,team+'guardian').setOrigin(.5,.8)
+          .setDisplaySize(11,11).setFlipX(side===1).setDepth(y)
+        this.crowdSeats.push({image,team,restY:y})
       }
     }
-    scene.dataset.camera = 'combat'
-    this.focusReturn = this.time.delayedCall(1000,() => {
-      scene.dataset.camera = 'arena'
-      if (reduced.matches) camera.centerOn(center.x,center.y).setZoom(1.32)
-      else {
-        camera.pan(center.x,center.y,240,'Sine.easeInOut',true)
-        camera.zoomTo(1.32,240,'Sine.easeInOut',true)
-      }
-      this.focusReturn = undefined
-    })
+    this.ink = this.add.graphics().setDepth(719)
+    this.cameras.main.setZoom(1.53).centerOn(center.x,center.y)
+    find('scene').dataset.ready = 'true'
+    find('scene').dataset.camera = 'arena'
   }
   private clearRound() {
     for (const f of this.figures.values()) { f.sprite.destroy(); f.armor.destroy(); f.label.destroy(); f.cargo.destroy() }
@@ -176,7 +165,22 @@ class Pond extends Phaser.Scene {
     this.ring.setFillStyle(color,s.control ? .17 : .035).setStrokeStyle(s.control ? 2.4 : 1,color,.9)
     this.drawFruit(s,animate)
     this.drawCrocodile(s)
+    this.ink.clear()
+    const splash = s.croc.splash
+    if (splash) {
+      const t = (s.time-splash.at)/.6
+      if (t >= 0 && t < 1) {
+        const x = animate ? splash.x+(center.x-splash.x)*t : center.x
+        const y = animate ? splash.y+(center.y-splash.y)*t-24*Math.sin(t*Math.PI) : center.y
+        this.ink.fillStyle(0x1b839d).fillCircle(x,y,4)
+        this.ink.fillStyle(0xc1ffff).fillCircle(x-1,y-1,2)
+      }
+    }
     const dense = s.units.length > 16
+    for(const [index,seat] of this.crowdSeats.entries()){
+      const cheering = animate && !dense && s.phase==='disputar' && s.control===seat.team
+      seat.image.y=seat.restY-(cheering ? Math.max(0,Math.sin(s.time*5+index)) * 2.3 : 0)
+    }
     const newest = s.units.filter(u => u.id.startsWith('local:')).slice(-3).map(u => u.id)
     for (const u of s.units) {
       let f = this.figures.get(u.id)
@@ -193,7 +197,6 @@ class Pond extends Phaser.Scene {
       const downed = u.downUntil > f.downUntil
       if (u.health < f.health || downed) {
         f.hitAt = s.time
-        this.focusCombat(downed ? center.x : u.x,downed ? center.y : u.y)
       }
       f.health = u.health
       f.downUntil = u.downUntil
@@ -204,10 +207,13 @@ class Pond extends Phaser.Scene {
       const bob = animate && s.phase === 'disputar' && moving ? Math.sin(s.time*9+u.x)*1.3 : 0
       const size = dense ? (newest.includes(u.id) ? 35 : 25) : 43
       const blend = Math.min(1,delta/55)
-      f.sprite.x += (u.x-f.sprite.x)*blend
+      const attackAge = s.time-(u.attackAt ?? -10)
+      const strike = animate && attackAge < .5 ? Math.sin(Math.PI*attackAge/.5) : 0
+      const reach = u.team === 'ganso' ? 8 : 4
+      f.sprite.x += (u.x+u.facing*reach*strike-f.sprite.x)*blend
       f.sprite.y += (u.y+bob-landing*7-f.sprite.y)*blend
       f.sprite.setVisible(alive).setDepth(u.y+1).setFlipX(u.facing<0)
-        .setDisplaySize(size*(1+landing*.2),size*(1+landing*.1)).setAngle(animate ? hit*u.facing*12 : 0)
+        .setDisplaySize(size*(1+landing*.2+.12*strike),size*(1+landing*.1-.08*strike)).setAngle(animate ? (hit*12-strike*9)*u.facing : 0)
       f.armor.setVisible(alive && (u.rank === 'Guerrero' || u.rank === 'Legendario'))
       if (f.armor.visible) {
         const texture = u.team + (u.rank === 'Legendario' ? 'legendary' : 'warrior')
@@ -217,7 +223,13 @@ class Pond extends Phaser.Scene {
       }
       f.cargo.setPosition(f.sprite.x+u.facing*size*.32,f.sprite.y-size*.29).setDepth(u.y+2).setVisible(alive && u.carrying)
       const show = alive && (newest.includes(u.id) || (!dense && age<4 && !u.npc))
-      f.label.setPosition(f.sprite.x,f.sprite.y-size*.6).setDepth(720).setVisible(show)
+      const barY = f.sprite.y-size*.58
+      const showHealth = alive && (u.health < roleHealth[u.role] || (show && age < 4)) && (!dense || show || hit > 0)
+      if (showHealth) {
+        this.ink.fillStyle(0x173934).fillRect(f.sprite.x-9,barY,18,3)
+        this.ink.fillStyle(colors[u.team]).fillRect(f.sprite.x-8,barY+1,16*u.health/roleHealth[u.role],1)
+      }
+      f.label.setPosition(f.sprite.x,barY-(showHealth ? 2 : 0)).setDepth(720).setVisible(show)
     }
     find('scene').dataset.units = String(this.figures.size)
   }
@@ -227,6 +239,7 @@ new Phaser.Game({ type: Phaser.CANVAS, width:360,height:640,parent:'scene',backg
   pixelArt:true, antialias:false, audio:{noAudio:true}, banner:false, scene:Pond,
   scale:{mode:Phaser.Scale.NONE}, fps:{target:30} })
 connect(s => {
+  renderStudio(s.studio,s.paused)
   const previous = latest
   latest = s
   if (!previous || previous.roundId !== s.roundId || previous.time > s.time) welcome = undefined
@@ -240,6 +253,8 @@ connect(s => {
   const phaseLabel = s.phase === 'disputar' ? 'FIN DE RONDA' : s.phase === 'celebrar' ? 'SIGUIENTE RONDA' : phases[s.phase].toUpperCase()
   set('phase',s.paused?'PAUSA':phaseLabel)
   set('c-score',String(s.score.capi)); set('g-score',String(s.score.ganso))
+  const total = s.score.capi+s.score.ganso
+  find('tug').style.setProperty('--share',(total ? 100*s.score.capi/total : 50)+'%')
   set('fruit','Naranjas · '+s.oranges.capi+' / '+s.oranges.ganso+' · desempate')
   find('field').dataset.control = s.control ?? 'neutral'
   const activeControl = s.phase === 'disputar' ? s.control : null
@@ -276,5 +291,5 @@ connect(s => {
   announcement(s)
 },status => {
   set('mode',status ? 'MODO PRUEBA' : 'RECONECTANDO')
-  if (!status) { latest = undefined; welcome = undefined }
+  if (!status) { latest = undefined; welcome = undefined; disconnectStudio() }
 })

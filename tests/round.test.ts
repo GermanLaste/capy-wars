@@ -125,16 +125,16 @@ describe('Ronda del estanque',()=>{
     r.paused=false
     advance(r,config.crocWarning)
     expect(r.snapshot().croc).toMatchObject({
-      phase:'active',seconds:config.crocDuration,health:config.crocHealth,maxHealth:config.crocHealth
+      phase:'active',seconds:config.crocDuration,health:config.crocBaseHealth,maxHealth:config.crocBaseHealth
     })
   })
   it('congela el puntaje y el combate entre equipos, y refuerza ambas bases al vencer al jefe',()=>{
     const r=new Round()
     enterCrocRound(r)
     advance(r,config.preparation+1)
+    r.crowd()
     expect(r.callCrocodile()).toBe(true)
     expect(r.callCrocodile()).toBe(false)
-    r.crowd()
     advance(r,config.crocWarning)
     expect(r.croc.phase).toBe('active')
     for(const a of r.actors.values()){
@@ -159,10 +159,33 @@ describe('Ronda del estanque',()=>{
     expect(r.callCrocodile()).toBe(true)
     advance(r,config.crocWarning)
     for(const a of r.actors.values()){
-      a.x=center.x;a.y=center.y;a.downUntil=0;a.marchAt=Number.POSITIVE_INFINITY
+      a.x=center.x;a.y=spawnY[a.team];a.downUntil=0;a.marchAt=Number.POSITIVE_INFINITY
     }
     advance(r,config.crocDuration)
     expect(r.croc.phase).toBe('escaped')
     expect(r.boost).toEqual({capi:0,ganso:0})
+  })
+  it.each([1,3])('un salpicón cambia el desenlace en una sala de %i personas', n=>{
+    const run=(help:boolean)=>{
+      const r=new Round()
+      enterCrocRound(r)
+      for(let i=0;i<n;i++) r.join('Invitado '+i,i%2?'ganso':'capi')
+      advance(r,config.preparation+config.crocAtBattleSecond)
+      if(help){
+        r.paused=true
+        expect(r.splash('Invitado 0').status).toBe('paused')
+        r.paused=false
+        expect(r.splash('Sin equipo').status).toBe('unjoined')
+        expect(r.splash('Invitado 0').status).toBe('splashed')
+        const health=r.croc.health
+        expect(r.splash('INVITADO 0').status).toBe('existing')
+        expect(r.croc.health).toBe(health)
+      }
+      advance(r,config.crocDuration)
+      expect(r.splash('Invitado 0').status).toBe('inactive')
+      return r.croc.phase
+    }
+    expect(run(false)).toBe('escaped')
+    expect(run(true)).toBe('defeated')
   })
 })

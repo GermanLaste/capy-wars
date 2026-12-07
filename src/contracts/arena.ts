@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { StudioState } from './studio'
 import type { Rank } from './progress'
 
 export const commandSchema = z.object({
@@ -6,11 +7,13 @@ export const commandSchema = z.object({
   command: z.enum(['!capi', '!ganso'])
 })
 export type Team = 'capi' | 'ganso'
+export const arenaCommandSchema = commandSchema.extend({ command: z.enum(['!capi','!ganso','!salpicar']) })
 export type Phase = 'preparar' | 'disputar' | 'celebrar'
 export type Role = 'guardian' | 'runner' | 'skirmisher'
+export const roleHealth = { guardian: 5, runner: 3, skirmisher: 4 }
 export type Unit = {
   id: string, alias: string, team: Team, role: Role, npc: boolean, x: number, y: number,
-  born: number, downUntil: number, health: number, carrying: boolean, facing: number, rank: Rank
+  born: number, downUntil: number, health: number, carrying: boolean, facing: number, rank: Rank, attackAt?: number
 }
 export type Pair = Record<Team, number>
 export type OrangeDrop = { id: number, team: Team, x: number, y: number, landedAt: number }
@@ -18,10 +21,12 @@ export type Rain = {
   phase: 'scheduled' | 'warning' | 'active' | 'finished', seconds: number, drops: OrangeDrop[]
 }
 export type CrocEvent = {
+  splash?: { alias: string, team: Team, at: number, x: number, y: number, count: number, final: boolean }
   phase: 'unavailable' | 'scheduled' | 'warning' | 'active' | 'defeated' | 'escaped',
   seconds: number, health: number, maxHealth: number
 }
 export type Snapshot = {
+  studio?: StudioState
   seq: number, roundId: number, phase: Phase, left: number, time: number, paused: boolean,
   score: Pair, oranges: Pair, boost: Pair, control: Team | null, controlSeconds: number,
   winner: Team | 'empate' | null,

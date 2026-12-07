@@ -7,6 +7,7 @@
 <div class="teams" role="group" aria-label="Elegir comando"><button type="button" class="pick selected" data-command="!capi" aria-pressed="true"><img src="/capi-portrait.png" alt=""><span>Capibaras<code>!capi</code></span></button>
 <button type="button" class="pick" data-command="!ganso" aria-pressed="false"><img src="/ganso-portrait.png" alt=""><span>Gansos<code>!ganso</code></span></button></div>
 <label for="cmd">Comando de chat</label><div class="send"><input id="cmd" value="!capi" autocomplete="off" spellcheck="false" required><button class="primary" id="submit" disabled>Enviar <span aria-hidden="true">↗</span></button></div>
+<button class="crowd" type="button" id="splash" hidden>💧 Salpicar al cocodrilo <code>!salpicar</code></button>
 <p class="feedback" role="status" id="feedback">Listo para simular tu primer mensaje.</p></form></section>
 <section class="card profile"><div class="section-head"><h2>Evolución</h2><span class="pill" id="rank">—</span></div>
 <p class="sub" id="xp-summary">Elegí el alias que querés probar.</p>
@@ -19,5 +20,13 @@
 <div class="event-controls"><button id="crowd" class="crowd" disabled>Simular 50 espectadores <span aria-hidden="true">＋</span></button>
 <button id="rain" class="crowd rain-button" disabled>Adelantar lluvia <span aria-hidden="true">☂</span></button>
 <button id="croc" class="crowd croc-button" disabled>Adelantar cocodrilo <span aria-hidden="true">🐊</span></button></div></section>
+<section class="card studio-tools"><h2>Cabina del directo</h2>
+<label for="comment">Comentario revisado del espectador</label>
+<textarea id="comment" maxlength="100" rows="2" placeholder="¡Vamos, carpinchos!"></textarea>
+<div class="event-controls"><button class="crowd" id="read" type="button">Aprobar y leer</button><button class="quiet" id="skip" type="button">Saltar</button><button class="quiet" id="clear" type="button">Vaciar cola</button><button class="quiet" id="voice" type="button">Silenciar</button></div>
+<p id="studio-status" class="feedback"></p>
+<label for="roses">Rosas de la racha simulada</label><div class="send"><input id="roses" type="number" min="1" max="99" value="1"><button class="primary" id="gift" type="button">🌹 → ⛈️</button></div>
+<details id="gift-summary"><summary>Aportes del ensayo</summary><ul id="gift-list"></ul></details>
+</section>
 <section class="card activity"><h2>Actividad reciente</h2><ol id="log" aria-label="Registro de eventos"></ol></section></div></div>
 </main><script type="module" src="/src/admin/main.ts"></script></body></html>

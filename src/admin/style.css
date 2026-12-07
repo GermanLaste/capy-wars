@@ -11,3 +11,10 @@
 .croc-button { background:#e4eedc; border-color:#9bb68a; color:#365a38 }
 .croc-button:enabled:hover { background:#d2e3c9 }
 .pick img,.brand img { image-rendering:auto; object-fit:contain }
+#splash { margin-top:8px; background:#d7f4ef }
+#splash[hidden] { display:none }
+.studio-tools label { margin-top:12px }
+.studio-tools textarea { width:100%; padding:9px; border:1px solid #bdc8b8; border-radius:7px; font:inherit; resize:vertical }
+.studio-tools .event-controls { margin-top:6px }
+.studio-tools details { margin-top:12px; font-size:13px }
+#roses { width:5rem }

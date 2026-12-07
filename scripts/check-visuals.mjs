@@ -46,6 +46,20 @@ try {
   browser = await chromium.launch({executablePath,headless:true})
   const ctx = await browser.newContext({viewport:{width:390,height:700},reducedMotion:'reduce'})
   const admin = await ctx.newPage(), arena = await ctx.newPage(), crocodile = await ctx.newPage()
+  async function recordArena(name) {
+    if (!process.env.CAPY_VIDEO) return async()=>{}
+    const dir='artifacts/visual'
+    const context=await browser.newContext({viewport:{width:390,height:700},recordVideo:{dir,size:{width:390,height:700}}})
+    const page=await context.newPage()
+    await page.goto(origin+'/overlay')
+    await page.locator('#scene[data-ready=true]').waitFor()
+    return async()=>{
+      const video=page.video()
+      await context.close()
+      await video.saveAs(dir+'/'+name+'.webm')
+      await video.delete()
+    }
+  }
   const errors = []
   for(const tab of [admin,arena,crocodile]) tab.on('pageerror',e=>errors.push(e.message))
   const crocSnapshot = {
@@ -69,6 +83,22 @@ try {
   await mkdir('artifacts/visual',{recursive:true})
   await crocodile.screenshot({path:'artifacts/visual/cocodrilo.png'})
   await admin.getByLabel('Nombre del espectador').fill('Naranja')
+  const hasVoice = await arena.evaluate(()=>window.speechSynthesis?.getVoices().some(v=>v.localService && /^es/i.test(v.lang)))
+  if(hasVoice){
+    await arena.locator('#audio-on').click()
+    await arena.locator('#host-rail.talking').waitFor({timeout:7000})
+    console.log('La voz española local inició reproducción en el navegador.')
+  } else console.log('El navegador de prueba carece de voz española local; se verifican los subtítulos.')
+  await admin.locator('#comment').fill('¡Vamos, carpinchos!')
+  await admin.getByRole('button',{name:'Aprobar y leer'}).click()
+  await arena.locator('#quote').getByText('¡Vamos, carpinchos!').waitFor()
+  await admin.locator('#roses').fill('3')
+  await admin.locator('#gift').click()
+  await arena.locator('#donors li').filter({hasText:'Naranja'}).getByText('🌹×3',{exact:true}).waitFor()
+  await arena.locator('#field.storm').waitFor()
+  await arena.screenshot({path:'artifacts/visual/cabina.png'})
+  await admin.locator('#clear').click()
+  await arena.locator('#bubble').waitFor({state:'hidden'})
   assert.match(await arena.locator('#event-timer').innerText(),/LLUVIA EN/)
   const send = admin.getByRole('button',{name:'Enviar'})
   await send.click()
@@ -80,12 +110,15 @@ try {
   assert.equal(await admin.locator('#people').innerText(),'1')
   await admin.getByRole('button',{name:/Simular 50/}).click()
   await arena.locator('#scene[data-units="53"]').waitFor()
-  await arena.locator('#scene[data-camera="combat"]').waitFor({timeout:20000})
-  await arena.locator('#scene[data-camera="arena"]').waitFor({timeout:5000})
+  await arena.getByText('FIN DE RONDA',{exact:true}).waitFor({timeout:20000})
+  assert.equal(await arena.locator('#scene').getAttribute('data-camera'),'arena')
+  const finishCrowd=await recordArena('cancha-50')
   await admin.getByRole('button',{name:/Adelantar lluvia/}).click({timeout:18000})
   await arena.getByText('Lluvia de naranjas',{exact:true}).waitFor()
   await arena.getByText(/RECOLECTÁ FRUTA/).waitFor()
+  if(process.env.CAPY_VIDEO)await delay(4500)
   await arena.screenshot({path:'artifacts/visual/lluvia.png'})
+  await finishCrowd()
   await admin.getByRole('button',{name:'Pausar ronda'}).click()
   await arena.getByText('Ronda en pausa',{exact:true}).waitFor()
   await arena.reload()
@@ -100,6 +133,20 @@ try {
     if (n===4) await admin.locator('.pick[data-command="!ganso"]').click()
     await rehearse.click()
     await admin.getByText(new RegExp('Naranja · '+n*10+' XP ·')).waitFor()
+    if (n===1) {
+      // Queue the alias for the next (crocodile) round while the result is on screen.
+      await send.click()
+      await admin.locator('#croc:enabled').waitFor({timeout:35000})
+      const finishSolo=await recordArena('cancha-solo')
+      await admin.getByRole('button',{name:/Adelantar cocodrilo/}).click()
+      await admin.locator('#splash').click({timeout:8000})
+      await arena.getByText(/Naranja SALPICÓ|Naranja DIO EL ÚLTIMO SALPICÓN/).waitFor()
+      await arena.screenshot({path:'artifacts/visual/salpicar.png'})
+      await admin.locator('#splash').click()
+      await admin.getByText('Ya salpicaste en esta invasión.').waitFor()
+      if(process.env.CAPY_VIDEO)await delay(3500)
+      await finishSolo()
+    }
     if (n===3 || n===10) {
       const rank = n===3 ? 'Guerrero' : 'Legendario'
       await admin.getByText(rank,{exact:true}).waitFor()
@@ -119,7 +166,7 @@ try {
   await send.click()
   await arena.getByText('ENTRÓ A GANSOS · LEGENDARIO',{exact:true}).waitFor()
   assert.deepEqual(errors,[])
-  console.log('Ronda, lluvia, cocodrilo, pausa, dos evoluciones y reingreso legendario tras reiniciar el servidor verificados.')
+  console.log('Panel y overlay verificados: cabina, tormenta, salpicón, cámara fija, lluvia, pausa, evoluciones y persistencia.')
 } finally {
   await browser?.close()
   await stopService()

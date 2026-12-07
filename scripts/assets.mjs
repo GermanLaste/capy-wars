@@ -1,4 +1,4 @@
-import { createCanvas } from '@napi-rs/canvas'
+import { createCanvas, Path2D } from '@napi-rs/canvas'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { drawPortraits } from './portraits.mjs'
 
@@ -139,6 +139,42 @@ for (const [x,y] of [[120,487],[128,489],[216,343],[209,339],[143,326],[273,487]
 for (const [x,y] of [[56,253],[303,271],[41,405],[275,410],[24,550],[304,204],[55,352],[290,524],[30,166]]){
   for(let i=0;i<4;i++){const dx=rand(19),dy=rand(8);oval(x+dx,y+dy,4,2,'#458e79');rect(x+dx-2,y+dy-1,5,1,'#91bb7a')}
 }
+// A cut orange forms the stone terraces around the fighting pool.
+group(182,326,()=>{
+  oval(0,8,80,34,'#826851')
+  oval(0,5,80,34,'#bd7554')
+  oval(0,1,80,34,'#ffad52')
+  oval(0,0,76,31,'#ffe6a3')
+  for(let i=0;i<12;i++){
+    const start=i*Math.PI/6+.025, end=(i+1)*Math.PI/6-.025
+    const arc=[]
+    for(let k=0;k<=5;k++){
+      const a=start+(end-start)*k/5
+      arc.push([73*Math.cos(a),29*Math.sin(a)])
+    }
+    poly([[0,0],...arc],i%2?'#f5ae5f':'#f7be72')
+  }
+  oval(0,0,50,20,'#da8653')
+  oval(0,-1,48,18,'#6aa89b')
+  oval(0,0,46,16,'#94c3a9')
+  for(let i=0;i<20;i++) {
+    const a=i*Math.PI/10
+    rect(77*Math.cos(a),4+31*Math.sin(a),2,1,'#df8c48')
+  }
+  // Citrus blossom set into the floor of the thermal pool.
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3
+    poly([[0,-1],[10*Math.cos(a-.42),4*Math.sin(a-.42)-1],
+      [14*Math.cos(a),6*Math.sin(a)-1],[10*Math.cos(a+.42),4*Math.sin(a+.42)-1]],'#b6d5af')
+  }
+  for(const [x,y] of [[-31,-2],[15,-7],[8,8]])rect(x,y,9,1,'#c7dcc0')
+  poly([[-67,-13],[-81,-22],[-75,-24],[-58,-17]],'#4d9475')
+  poly([[-65,-14],[-72,-26],[-66,-24],[-60,-17]],'#70a374')
+  rect(51,-21,3,15,'#715c49')
+  rect(65,-24,3,15,'#715c49')
+  poly([[45,-22],[71,-29],[78,-27],[50,-19]],'#345964')
+  poly([[44,-24],[70,-31],[78,-29],[49,-21]],'#91d1cf')
+})
 // The ring marks the scored territory and stays behind every unit.
 ctx.strokeStyle='#f6e6a5';ctx.lineWidth=1.4;ctx.setLineDash([4,4])
 ctx.beginPath();ctx.ellipse(182,326,56,27,0,0,2*Math.PI);ctx.stroke();ctx.setLineDash([])
@@ -150,28 +186,37 @@ async function png(source,name,w,h) {
 }
 await png(canvas,'pond.png',1080,1920)
 
+function shape(path, fill, outline, width=1.5) {
+  const curve=new Path2D(path)
+  if(fill){ctx.fillStyle=fill;ctx.fill(curve)}
+  if(outline){ctx.lineWidth=width;ctx.strokeStyle=outline;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke(curve)}
+}
 function capy() {
-  oval(28,48,19,4,'#00000033')
-  const edge='#523e30',fur='#b97a49',light='#d39960'
-  poly([[7,27],[11,21],[25,20],[27,14],[32,12],[42,13],[49,21],[54,24],[55,31],[51,36],[42,37],[40,42],[36,44],[35,49],[30,49],[29,44],[19,44],[16,49],[11,49],[11,42],[6,38]],edge)
-  poly([[8,28],[13,23],[27,22],[30,15],[40,15],[47,22],[52,25],[53,30],[49,34],[39,35],[36,40],[29,42],[16,42],[9,37]],fur)
-  poly([[10,28],[15,24],[28,24],[30,17],[39,16],[43,20],[34,20],[28,29],[15,29],[9,33]],light)
-  oval(33,15,3,5,edge);rect(32,12,3,5,'#ca9470')
-  rect(40,22,3,3,edge);rect(40,22,1,1,'#fff0cc')
-  rect(49,26,5,4,'#76533d');rect(51,26,3,2,edge)
-  rect(44,33,7,1,'#8c5d44');rect(13,43,3,4,'#93613f');rect(32,43,3,4,'#93613f')
+  const ink='#503c36'
+  oval(30,48,18,3,'#00000033')
+  shape('M10 34 Q8 21 22 20 Q28 19 32 23 Q38 31 37 41 L34 48 Q31 51 28 47 L27 43 L20 43 Q19 51 14 49 L13 45 Q9 41 10 34Z','#b87847',ink)
+  shape('M11 30 Q13 23 22 23 Q28 23 31 27 Q18 25 12 33Z','#ebaf70')
+  shape('M25 22 Q23 11 33 10 Q36 9 39 13 Q46 11 50 18 Q53 21 57 23 Q61 28 57 34 Q54 38 46 37 Q40 41 32 37 Q26 34 25 28Z','#d79a60',ink)
+  shape('M28 20 Q23 12 28 8 Q31 5 34 10 L34 14Z','#af7049',ink)
+  shape('M46 26 Q51 20 57 24 Q62 28 57 33 Q53 37 46 35 Q41 33 42 30Z','#f0bc81')
+  shape('M39 20 Q42 18 46 20',null,ink,1.4)
+  oval(43,23,2,2,ink);rect(43,22,1,1,'#fff9df')
+  shape('M54 25 Q57 22 59 26 Q58 29 55 28Z',ink)
+  shape('M54 32 Q51 34 49 32',null,ink,1)
+  shape('M25 31 Q29 37 38 37 L34 41 Q27 40 23 35Z','#ff8d41',ink,1)
+  oval(36,38,2,2,'#ffd477')
 }
 function goose() {
-  oval(30,49,18,3,'#00000033')
-  const edge='#536867'
-  rect(19,42,3,7,'#c18142');rect(31,42,3,7,'#c18142')
-  rect(17,48,9,3,'#e8a54f');rect(29,48,9,3,'#e8a54f')
-  poly([[6,31],[12,33],[17,29],[27,29],[32,32],[33,26],[32,18],[32,13],[36,10],[43,10],[48,15],[47,22],[41,25],[41,38],[36,43],[27,46],[19,45],[11,40]],edge)
-  poly([[9,33],[15,35],[19,31],[28,31],[34,34],[36,29],[34,18],[35,14],[38,12],[43,12],[46,16],[45,21],[39,24],[39,37],[35,41],[27,44],[19,43],[12,39]],'#fcf1cf')
-  poly([[13,36],[21,33],[31,35],[28,39],[21,41],[16,40]],'#c2cebb')
-  rect(19,34,8,2,'#fffadd');rect(41,16,3,3,'#394e50')
-  poly([[46,18],[51,20],[55,21],[54,23],[46,23],[44,21]],'#d9934c')
-  rect(47,19,4,2,'#ffc47a')
+  const ink='#39545a'
+  oval(29,49,18,3,'#00000030')
+  shape('M21 40 L21 47 L16 49 L24 50 L26 42 M34 40 L34 47 L29 49 L37 49 L39 41','#f4a24a','#985e38',1.2)
+  shape('M6 29 Q10 32 15 32 Q21 25 31 29 Q34 27 32 22 Q28 11 36 9 Q46 6 50 15 Q52 20 46 24 L43 26 Q47 37 38 43 Q28 49 17 43 Q9 40 6 29Z','#fff2cc',ink)
+  shape('M9 33 Q18 39 23 33 Q30 29 35 34 Q33 40 25 41 Q16 42 9 33Z','#cedac9',ink,1)
+  shape('M33 26 Q39 28 45 23 L46 27 Q41 32 34 30Z','#46aaa9',ink,.8)
+  shape('M46 18 Q53 16 59 20 Q58 24 48 24 L45 22Z','#ffac43','#94562f',1.3)
+  shape('M47 21 Q53 22 58 20',null,'#c57b37',.8)
+  oval(43,17,2,2,ink);rect(43,16,1,1,'#fff')
+  shape('M39 13 Q43 14 45 13',null,ink,1.2)
 }
 function crocodile() {
   const sprite=createCanvas(64,64)
@@ -196,7 +241,8 @@ function crocodile() {
 }
 await png(crocodile(),'croc.png',512,512)
 for(const team of ['capi','ganso'])for(const role of ['guardian','runner','skirmisher']){
-  const sprite=createCanvas(64,64);ctx=sprite.getContext('2d')
+  const sprite=createCanvas(256,256);ctx=sprite.getContext('2d')
+  ctx.scale(4,4)
   if(team==='capi')capy();else goose()
   if(role==='guardian'){
     if(team==='capi'){oval(35,8,5,5,'#e88a39');rect(32,5,4,2,'#ffd27a');rect(35,2,4,2,'#5c8e53')}

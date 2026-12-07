@@ -4,8 +4,10 @@ import { WebSocketServer, WebSocket } from 'ws'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { z } from 'zod'
+import { Studio } from './studio'
+import { studioAction } from '../contracts/studio'
 import { Round } from '../game/round'
-import { commandSchema } from '../contracts/arena'
+import { arenaCommandSchema, commandSchema } from '../contracts/arena'
 import { localIdentity, profile, qualifyingSeconds } from '../contracts/progress'
 import { Profiles } from './profiles'
 import settings from '../../config/game.json'
@@ -42,6 +44,8 @@ function step() {
   round.tick()
   return settle()
 }
+const studio = new Studio()
+const snapshot = () => ({...round.snapshot(),studio:studio.snapshot()})
 const app = Fastify({ bodyLimit: 2048 })
 const connections = new WebSocketServer({ noServer: true, maxPayload: 1024 })
 app.addHook('onRequest', async (req, res) => {
@@ -49,18 +53,27 @@ app.addHook('onRequest', async (req, res) => {
   if (req.method === 'POST' && (req.headers.origin !== origin || req.headers['x-capy-session'] !== session))
     return res.code(403).send({ text: 'Reabrí el panel local para operar.' })
 })
-app.get('/health', async () => ({ ok: true, game: 'CAPY WARS', version:'0.3.0', roundId: round.roundId, mode: 'simulador' }))
+app.get('/health', async () => ({ ok: true, game: 'CAPY WARS', version:'0.4.0', roundId: round.roundId, mode: 'simulador' }))
 app.get('/api/session', async (req,res) => {
   res.header('Cache-Control','no-store')
   if(req.headers['x-capy-panel'] !== 'local') return res.code(403).send()
   return { token: session }
 })
 app.post('/api/command', async (req,res) => {
-  const result = commandSchema.safeParse(req.body)
-  if (!result.success) return res.code(400).send({ text: 'Usá un alias de 1 a 24 letras o números y escribí !capi o !ganso.' })
+  const result = arenaCommandSchema.safeParse(req.body)
+  if (!result.success) return res.code(400).send({ text: 'Revisá el alias y el comando: !capi, !ganso o !salpicar.' })
   const { command, alias } = result.data
+  if (command === '!salpicar') return round.splash(alias)
   return round.join(alias, command === '!capi' ? 'capi' : 'ganso')
 })
+app.post('/api/studio', async (req,res) => {
+  const parsed=studioAction.safeParse(req.body)
+  if (!parsed.success) return res.code(400).send({text:'Revisá el alias, el texto o la cantidad de rosas.'})
+  if (round.paused && (parsed.data.action==='gift' || parsed.data.action==='read'))
+    return res.code(409).send({text:'Reanudá la ronda para simular eventos.'})
+  return {text:studio.act(parsed.data)}
+})
+app.get('/api/studio/gifts', async () => studio.gifts())
 app.post('/api/profile', async (req,res) => {
   const result = commandSchema.pick({alias:true}).safeParse(req.body)
   if (!result.success) return res.code(400).send({text:'Revisá el alias del espectador.'})
@@ -122,7 +135,7 @@ app.server.on('upgrade', (req,socket,head) => {
   }
   connections.handleUpgrade(req,socket,head, client => {
     client.on('error', () => client.terminate())
-    client.send(JSON.stringify(round.snapshot()))
+    client.send(JSON.stringify(snapshot()))
   })
 })
 await app.listen({ host, port })
@@ -130,7 +143,7 @@ let ticks = 0
 const timer = setInterval(() => {
   step()
   if(++ticks % (settings.tickHz/settings.snapshotHz) !== 0 || connections.clients.size === 0) return
-  const packet = JSON.stringify(round.snapshot())
+  const packet = JSON.stringify(snapshot())
   for (const client of connections.clients) {
     if (client.readyState === WebSocket.OPEN && client.bufferedAmount < 128000) client.send(packet)
   }

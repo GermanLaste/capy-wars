@@ -1,10 +1,9 @@
 import settings from '../../config/game.json'
 import { localIdentity, profile, qualifyingSeconds } from '../contracts/progress'
-import { center, names, spawnY, type Team, type Unit, type Pair, type Phase, type Snapshot, type Role, type Rain, type OrangeDrop } from '../contracts/arena'
+import { center, names, roleHealth as hp, spawnY, type Team, type Unit, type Pair, type Phase, type Snapshot, type Role, type Rain, type OrangeDrop } from '../contracts/arena'
 
 const zeros = (): Pair => ({ capi: 0, ganso: 0 })
 const roles: Role[] = ['guardian', 'runner', 'skirmisher']
-const hp = { guardian: 5, runner: 3, skirmisher: 4 }
 const speed = { guardian: 15, runner: 23, skirmisher: 19 }
 const period = { preparar: settings.preparation, disputar: settings.battle, celebrar: settings.celebration }
 function hash(key: string) {
@@ -40,6 +39,7 @@ export class Round {
   private eventType: RoundEvent = 'rain'
   private crocStartAt = 0
   private crocEndAt = 0
+  private splashers = new Set<string>()
   private crocResolvedUntil = 0
   croc: Snapshot['croc'] = { phase:'unavailable',seconds:0,health:0,maxHealth:0 }
   evolutions: Snapshot['evolutions'] = []
@@ -67,6 +67,7 @@ export class Round {
     this.drops = []
     this.crocStartAt = 0
     this.crocEndAt = 0
+    this.splashers.clear()
     this.crocResolvedUntil = 0
     this.croc = this.eventType === 'croc'
       ? { phase:'scheduled',seconds:settings.preparation+settings.crocAtBattleSecond,health:0,maxHealth:0 }
@@ -150,7 +151,11 @@ export class Round {
     this.crocStartAt = startAt
     this.crocEndAt = startAt + settings.crocDuration
     this.crocResolvedUntil = 0
-    this.croc = { phase:'warning',seconds:settings.crocWarning,health:settings.crocHealth,maxHealth:settings.crocHealth }
+    const players = [...this.actors.values()].filter(actor => !actor.npc).length
+    const health = players > 0
+      ? Math.min(settings.crocHealth, settings.crocBaseHealth + players * settings.crocHealthPerParticipant)
+      : settings.crocBaseHealth
+    this.croc = { phase:'warning',seconds:settings.crocWarning,health,maxHealth:health }
     this.note('¡Invasión del cocodrilo! Tregua en '+settings.crocWarning+' segundos.')
   }
   private crocTick() {
@@ -184,6 +189,30 @@ export class Round {
     }
     if (this.croc.phase === 'defeated' || this.croc.phase === 'escaped')
       this.croc.seconds = Math.max(0,Math.ceil(this.crocResolvedUntil-battleTime))
+  }
+  splash(alias: string) {
+    if (this.paused) return {status:'paused',text:'La ronda está en pausa.'}
+    if (this.croc.phase !== 'active') return {status:'inactive',text:'Esperá a que el cocodrilo entre al islote.'}
+    const actor = this.actors.get(localIdentity(alias))
+    if (!actor) return {status:'unjoined',text:'Primero entrá con !capi o !ganso.'}
+    if (this.splashers.has(actor.id)) return {status:'existing',text:'Ya salpicaste en esta invasión.'}
+    this.splashers.add(actor.id)
+    const final = this.croc.health <= settings.splashDamage
+    this.croc.splash = {alias:actor.alias,team:actor.team,at:this.time,x:actor.x,y:actor.y,count:this.splashers.size,final}
+    const text = actor.alias + (final ? ' dio el último salpicón.' : ' salpicó al cocodrilo.')
+    this.note(text,actor.team)
+    this.damageCroc(settings.splashDamage)
+    return {status:'splashed',text}
+  }
+  private damageCroc(damage: number) {
+    this.croc.health = Math.max(0,this.croc.health-damage)
+    if (this.croc.health > 0) return
+    this.croc.phase = 'defeated'
+    this.croc.seconds = 4
+    this.crocResolvedUntil = this.elapsed/settings.tickHz+4
+    const until = Math.max(this.time,this.boost.capi,this.boost.ganso)+settings.reinforcementSeconds
+    this.boost = {capi:until,ganso:until}
+    this.note('¡Cocodrilo derrotado! Ambas bases reciben el mismo refuerzo.')
   }
   private rainTick() {
     if (this.eventType !== 'rain') return
@@ -249,15 +278,7 @@ export class Round {
       if (this.elapsed % (settings.tickHz * 2)) return
       const damage = Math.ceil(Math.min(counts.capi,counts.ganso) / settings.crocDamageDivisor)
       if (!damage) return
-      this.croc.health = Math.max(0,this.croc.health-damage)
-      if (this.croc.health === 0) {
-        this.croc.phase = 'defeated'
-        this.croc.seconds = 4
-        this.crocResolvedUntil = this.elapsed/settings.tickHz+4
-        const boostUntil = Math.max(this.time,this.boost.capi,this.boost.ganso)+settings.reinforcementSeconds
-        this.boost = { capi:boostUntil,ganso:boostUntil }
-        this.note('¡Cocodrilo derrotado! Ambas bases reciben el mismo refuerzo.')
-      }
+      this.damageCroc(damage)
       return
     }
     const previousControl = this.control
@@ -270,7 +291,11 @@ export class Round {
     const hits = new Map<Actor, number>()
     for (const a of present) {
       const target = present.find(b => b.team !== a.team && Math.hypot(b.x - a.x, b.y - a.y) < 32)
-      if (target) hits.set(target, (hits.get(target) ?? 0) + 1)
+      if (target) {
+        a.attackAt = this.time
+        a.facing = Math.sign(target.x-a.x) || a.facing
+        hits.set(target, (hits.get(target) ?? 0)+1)
+      }
     }
     for (const [a, damage] of hits) {
       a.health -= damage
@@ -311,7 +336,7 @@ export class Round {
       units: Array.from(this.actors.values(), a => ({
         id: a.id, alias: a.alias, team: a.team, role: a.role, npc: a.npc,
         x: +a.x.toFixed(2), y: +a.y.toFixed(2), born: a.born, downUntil: a.downUntil,
-        health: a.health, carrying: a.carrying, facing: a.facing, rank:a.rank
+        health: a.health, carrying: a.carrying, facing: a.facing, rank:a.rank, attackAt:a.attackAt
       })), waiting: this.pending.size, log: this.log.slice(), rain:this.rainState(), croc:{...this.croc},
       evolutions:this.evolutions.slice(), progressMessage:this.progressMessage }
   }
