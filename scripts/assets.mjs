@@ -173,6 +173,28 @@ function goose() {
   poly([[46,18],[51,20],[55,21],[54,23],[46,23],[44,21]],'#d9934c')
   rect(47,19,4,2,'#ffc47a')
 }
+function crocodile() {
+  const sprite=createCanvas(64,64)
+  ctx=sprite.getContext('2d')
+  oval(31,56,24,4,'#00000038')
+  poly([[7,34],[2,28],[10,29],[17,25],[27,25],[34,29],[34,38],[27,43],[16,41]],'#274f42')
+  poly([[7,32],[4,29],[12,30],[18,27],[27,27],[32,30],[32,37],[26,40],[17,39]],'#5b9b58')
+  poly([[15,31],[20,24],[31,20],[43,20],[51,25],[53,34],[47,42],[34,45],[22,41]],'#294d3f')
+  poly([[17,31],[22,26],[32,22],[43,22],[49,27],[51,34],[45,39],[34,42],[23,39]],'#71a95c')
+  poly([[22,36],[31,34],[42,35],[49,32],[55,33],[58,37],[53,40],[43,41],[34,40],[25,40]],'#315344')
+  poly([[24,36],[33,35],[44,36],[52,34],[56,36],[52,38],[43,39],[34,38],[26,39]],'#bb8552')
+  for(const x of [25,31,38,45,51]) poly([[x,35],[x+2,35],[x+1,38]],'#fff0c1')
+  for(const x of [21,40]) {
+    poly([[x,37],[x+6,38],[x+8,45],[x+3,49],[x-3,46]],'#315344')
+    poly([[x,39],[x+4,40],[x+5,45],[x+2,46],[x-1,44]],'#71a95c')
+    for(let i=0;i<3;i++)rect(x-2+i*3,46,2,2,'#e6d58f')
+  }
+  for(const x of [25,31,37,43]) poly([[x,23],[x+3,17],[x+6,24]],'#315344')
+  oval(39,26,4,4,'#f3d16f');oval(40,26,1,2,'#263d35')
+  rect(47,29,2,1,'#e4f0bf')
+  return sprite
+}
+await png(crocodile(),'croc.png',512,512)
 for(const team of ['capi','ganso'])for(const role of ['guardian','runner','skirmisher']){
   const sprite=createCanvas(64,64);ctx=sprite.getContext('2d')
   if(team==='capi')capy();else goose()
@@ -186,5 +208,30 @@ for(const team of ['capi','ganso'])for(const role of ['guardian','runner','skirm
   }
   await png(sprite,team+'-'+role+'.png',256,256)
 }
+// The transparent layer preserves the role-specific art and uses the same anchor.
+for (const team of ['capi','ganso']) {
+  for (const tier of ['warrior','legendary']) {
+    const sprite = createCanvas(64,64)
+    ctx = sprite.getContext('2d')
+    const gooseShape = team === 'ganso'
+    const x = gooseShape ? 39 : 35, y = gooseShape ? 9 : 10
+    const shoulder = gooseShape ? 31 : 26, back = gooseShape ? 32 : 24
+    if (tier === 'warrior') {
+      poly([[shoulder,back-4],[shoulder+7,back],[shoulder+5,back+10],[shoulder,back+14],[shoulder-8,back+8],[shoulder-8,back]],'#194a57')
+      poly([[shoulder,back-2],[shoulder+5,back+1],[shoulder+3,back+8],[shoulder,back+11],[shoulder-5,back+7],[shoulder-5,back+1]],'#56cdca')
+      rect(shoulder-4,back+1,7,2,'#cffff0')
+      poly([[x-9,y+5],[x-7,y-2],[x-2,y-5],[x+4,y-5],[x+9,y+2],[x+10,y+6],[x-7,y+7]],'#225464')
+      rect(x-6,y+2,15,3,'#7de4dc'); rect(x-3,y-3,6,3,'#b8f7de')
+    } else {
+      poly([[shoulder+4,back-3],[shoulder+4,back+4],[shoulder-4,back+16],[shoulder-8,back+12],[shoulder-17,back+15],[shoulder-12,back+1]],'#672d65')
+      poly([[shoulder+2,back-1],[shoulder-7,back+11],[shoulder-14,back+12],[shoulder-10,back+3]],'#bd69ad')
+      rect(shoulder-5,back,9,3,'#ffc953')
+      poly([[x-11,y-6],[x-5,y-2],[x,y-10],[x+4,y-2],[x+10,y-7],[x+8,y+6],[x-9,y+6]],'#8b4b29')
+      poly([[x-9,y-4],[x-5,y],[x,y-7],[x+4,y],[x+8,y-4],[x+6,y+3],[x-7,y+3]],'#ffe273')
+      rect(x-8,y+3,16,2,'#fff0a1'); rect(x-1,y,3,3,'#e57392')
+    }
+    await png(sprite,team+'-'+tier+'.png',256,256)
+  }
+}
 await drawPortraits(out)
-console.log('Arena, seis unidades, dos retratos e icono de naranja generados.')
+console.log('Arena, personajes, evoluciones y retratos generados.')

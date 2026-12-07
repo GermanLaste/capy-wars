@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createServer } from 'node:net'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -21,25 +23,53 @@ await once(reservation,'listening')
 const port = reservation.address().port
 await new Promise(resolve => reservation.close(resolve))
 const origin = 'http://127.0.0.1:' + port
-const service = spawn(process.execPath,['--import','tsx','src/server/main.ts'],{
-  env:{...process.env,PORT:String(port)},windowsHide:true,stdio:['ignore','pipe','inherit']
-})
-let browser
-try {
+const dataDir = await mkdtemp(join(tmpdir(),'capy-browser-'))
+let browser, service
+async function startService() {
+  service = spawn(process.execPath,['--import','tsx','src/server/main.ts'],{
+    env:{...process.env,PORT:String(port),CAPY_DATA_DIR:dataDir},windowsHide:true,stdio:['ignore','pipe','inherit']
+  })
   await Promise.race([
     once(service.stdout,'data'),
     once(service,'exit').then(([code])=>{ throw Error('No arrancó el servidor de prueba: '+code) }),
     delay(15000,null,{ref:false}).then(()=>{ throw Error('Tiempo de inicio agotado') })
   ])
+}
+async function stopService() {
+  if (!service || service.exitCode !== null || service.signalCode !== null) return
+  const stopped=once(service,'exit')
+  service.kill()
+  await stopped
+}
+try {
+  await startService()
   browser = await chromium.launch({executablePath,headless:true})
   const ctx = await browser.newContext({viewport:{width:390,height:700},reducedMotion:'reduce'})
-  const admin = await ctx.newPage(), arena = await ctx.newPage()
+  const admin = await ctx.newPage(), arena = await ctx.newPage(), crocodile = await ctx.newPage()
   const errors = []
-  for(const tab of [admin,arena]) tab.on('pageerror',e=>errors.push(e.message))
+  for(const tab of [admin,arena,crocodile]) tab.on('pageerror',e=>errors.push(e.message))
+  const crocSnapshot = {
+    seq:1,roundId:2,phase:'disputar',left:50,time:60,paused:false,
+    score:{capi:12,ganso:10},oranges:{capi:0,ganso:0},boost:{capi:0,ganso:0},
+    control:'capi',controlSeconds:5,winner:null,units:[],log:[],waiting:0,
+    rain:{phase:'finished',seconds:0,drops:[]},
+    croc:{phase:'active',seconds:14,health:21,maxHealth:30},evolutions:[],progressMessage:''
+  }
+  await crocodile.routeWebSocket('**/stream',socket=>socket.send(JSON.stringify(crocSnapshot)))
   await admin.goto(origin+'/admin')
   await arena.goto(origin+'/overlay')
+  await crocodile.goto(origin+'/overlay')
   await arena.locator('#scene[data-ready=true]').waitFor()
+  await crocodile.getByText('¡DERRIBEN AL JEFE!',{exact:true}).waitFor()
+  await crocodile.locator('#boss-status:not([hidden])').waitFor()
+  assert.deepEqual(await crocodile.locator('#boss-health').evaluate(el=>[el.value,el.max]),[21,30])
+  assert.equal(await crocodile.locator('#boss-status img').evaluate(img=>img.naturalWidth),512)
+  assert.match(await crocodile.locator('#event-timer').innerText(),/INVASIÓN/)
+  assert.match(await crocodile.locator('#control-time').innerText(),/CONGELADO/)
+  await mkdir('artifacts/visual',{recursive:true})
+  await crocodile.screenshot({path:'artifacts/visual/cocodrilo.png'})
   await admin.getByLabel('Nombre del espectador').fill('Naranja')
+  assert.match(await arena.locator('#event-timer').innerText(),/LLUVIA EN/)
   const send = admin.getByRole('button',{name:'Enviar'})
   await send.click()
   await arena.getByText('Naranja',{exact:true}).waitFor()
@@ -50,6 +80,8 @@ try {
   assert.equal(await admin.locator('#people').innerText(),'1')
   await admin.getByRole('button',{name:/Simular 50/}).click()
   await arena.locator('#scene[data-units="53"]').waitFor()
+  await arena.locator('#scene[data-camera="combat"]').waitFor({timeout:20000})
+  await arena.locator('#scene[data-camera="arena"]').waitFor({timeout:5000})
   await admin.getByRole('button',{name:/Adelantar lluvia/}).click({timeout:18000})
   await arena.getByText('Lluvia de naranjas',{exact:true}).waitFor()
   await arena.getByText(/RECOLECTÁ FRUTA/).waitFor()
@@ -63,9 +95,33 @@ try {
   await admin.getByRole('button',{name:'Reanudar ronda'}).click()
   await arena.getByText('Lluvia de naranjas',{exact:true}).waitFor()
   await admin.screenshot({path:'artifacts/visual/panel.png'})
+  const rehearse = admin.locator('#rehearse')
+  for (let n=1;n<=10;n++) {
+    if (n===4) await admin.locator('.pick[data-command="!ganso"]').click()
+    await rehearse.click()
+    await admin.getByText(new RegExp('Naranja · '+n*10+' XP ·')).waitFor()
+    if (n===3 || n===10) {
+      const rank = n===3 ? 'Guerrero' : 'Legendario'
+      await admin.getByText(rank,{exact:true}).waitFor()
+      const notice = arena.locator('#notice[data-kind=evolution]')
+      await notice.getByText('¡EVOLUCIONÓ! · '+rank.toUpperCase(),{exact:true}).waitFor()
+      assert.equal(await notice.locator('strong').innerText(),'Naranja')
+      assert.match(await notice.locator('img').getAttribute('src'),n===3 ? /capi-portrait/ : /ganso-portrait/)
+      await arena.screenshot({path:'artifacts/visual/evolucion-'+rank+'.png'})
+    }
+  }
+  await stopService()
+  await startService()
+  await admin.reload(); await arena.reload()
+  await admin.getByLabel('Nombre del espectador').fill('NARANJA')
+  await admin.getByText(/NARANJA · 100 XP ·/).waitFor()
+  await admin.locator('.pick[data-command="!ganso"]').click()
+  await send.click()
+  await arena.getByText('ENTRÓ A GANSOS · LEGENDARIO',{exact:true}).waitFor()
   assert.deepEqual(errors,[])
-  console.log('Entrada, duplicados, 50 espectadores, lluvia, pausa y reconexión comprobados en el navegador.')
+  console.log('Ronda, lluvia, cocodrilo, pausa, dos evoluciones y reingreso legendario tras reiniciar el servidor verificados.')
 } finally {
   await browser?.close()
-  service.kill()
+  await stopService()
+  await rm(dataDir,{recursive:true,force:true})
 }

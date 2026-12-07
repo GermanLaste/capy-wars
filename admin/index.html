@@ -8,9 +8,16 @@
 <button type="button" class="pick" data-command="!ganso" aria-pressed="false"><img src="/ganso-portrait.png" alt=""><span>Gansos<code>!ganso</code></span></button></div>
 <label for="cmd">Comando de chat</label><div class="send"><input id="cmd" value="!capi" autocomplete="off" spellcheck="false" required><button class="primary" id="submit" disabled>Enviar <span aria-hidden="true">↗</span></button></div>
 <p class="feedback" role="status" id="feedback">Listo para simular tu primer mensaje.</p></form></section>
+<section class="card profile"><div class="section-head"><h2>Evolución</h2><span class="pill" id="rank">—</span></div>
+<p class="sub" id="xp-summary">Elegí el alias que querés probar.</p>
+<progress id="xp-bar" aria-label="Progreso de evolución" value="0" max="30"></progress>
+<button class="crowd" id="rehearse" disabled>Ensayar ronda con este alias <span aria-hidden="true">+10 XP</span></button>
+<p class="feedback">Acelera la partida del simulador hasta el resultado. Guerrero a 30 XP y Legendario a 100 XP.</p>
+<p id="save-warning" role="status" hidden></p></section>
 <section class="card session"><div class="section-head"><h2>Ronda <span id="round">—</span></h2><span id="round-phase" class="pill">En espera</span></div>
 <div class="metrics"><div><strong id="people">0</strong><span>Participantes</span></div><div><strong id="timer">—</strong><span>Tiempo de fase</span></div><div><strong id="score">0 : 0</strong><span>Puntos C / G</span></div></div>
 <div class="event-controls"><button id="crowd" class="crowd" disabled>Simular 50 espectadores <span aria-hidden="true">＋</span></button>
-<button id="rain" class="crowd rain-button" disabled>Adelantar lluvia <span aria-hidden="true">☂</span></button></div></section>
+<button id="rain" class="crowd rain-button" disabled>Adelantar lluvia <span aria-hidden="true">☂</span></button>
+<button id="croc" class="crowd croc-button" disabled>Adelantar cocodrilo <span aria-hidden="true">🐊</span></button></div></section>
 <section class="card activity"><h2>Actividad reciente</h2><ol id="log" aria-label="Registro de eventos"></ol></section></div></div>
 </main><script type="module" src="/src/admin/main.ts"></script></body></html>

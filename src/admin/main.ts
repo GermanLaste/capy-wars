@@ -1,14 +1,17 @@
 import './style.css'
 import { connect, clock, phases } from '../contracts/live'
 import type { Snapshot } from '../contracts/arena'
+import { profile } from '../contracts/progress'
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
 let token='', online=false, busy=false, state:Snapshot|undefined
 function feedback(text:string,error=false){el('feedback').textContent=text;el('feedback').classList.toggle('error',error)}
 function buttons(){
   (el('rain') as HTMLButtonElement).disabled = !online || !token || busy || !!state?.paused ||
-    state?.phase !== 'disputar' || state.rain?.phase !== 'scheduled'
-  for(const id of ['pause','crowd','submit'])
+    state?.phase !== 'disputar' || state.rain?.phase !== 'scheduled';
+  (el('croc') as HTMLButtonElement).disabled = !online || !token || busy || !!state?.paused ||
+    state?.phase !== 'disputar' || state.croc?.phase !== 'scheduled'
+  for(const id of ['pause','crowd','submit','rehearse'])
     (el(id) as HTMLButtonElement).disabled=!online || !token || busy || (id!=='pause' && !!state?.paused)
 }
 async function authenticate(){
@@ -26,6 +29,7 @@ async function send(path:string,payload:object){
     if(result.status===403){await authenticate();result=await post()}
     const data=await result.json()
     feedback(data.text,!result.ok)
+    if (result.ok && (path==='command' || path==='rehearse')) await readProfile()
   }catch{feedback('Se interrumpió la conexión con el juego.',true)}
   finally{busy=false;buttons()}
 }
@@ -38,12 +42,41 @@ function select(){
 }
 picks.forEach(b=>b.onclick=()=>{input('cmd').value=b.dataset.command!;select()})
 input('cmd').oninput=select
+let revision = 0
+let lookup: ReturnType<typeof setTimeout>
+async function readProfile() {
+  const alias = input('alias').value.trim(), request = ++revision
+  const show = (p: ReturnType<typeof profile> | null, message?: string) => {
+    if (request !== revision || input('alias').value.trim() !== alias) return
+    el('rank').textContent = p?.rank ?? '—'
+    el('xp-summary').textContent = message ?? (p ? alias+' · '+p.xp+' XP'+(p.next ? ' · Faltan '+(p.next-p.xp)+' XP' : ' · Evolución máxima') : 'Ingresá un alias válido para consultar su progreso.')
+    const bar = el('xp-bar') as HTMLProgressElement
+    bar.max = p?.next ?? 100
+    bar.value = Math.min(p?.xp ?? 0,bar.max)
+  }
+  if (!alias) return show(null)
+  if (!token) return show(null,'Conectá el panel para consultar el progreso.')
+  try {
+    const response = await fetch('/api/profile',{method:'POST',headers:{'content-type':'application/json','x-capy-session':token},body:JSON.stringify({alias})})
+    if (!response.ok) return show(null,'No se pudo consultar el progreso ('+response.status+').')
+    show(await response.json())
+  } catch { show(null,'No se pudo consultar el progreso. Revisá la conexión.') }
+}
+input('alias').oninput=()=>{
+  clearTimeout(lookup)
+  lookup=setTimeout(()=>void readProfile(),160)
+}
+el('rehearse').onclick=()=>void send('rehearse',{alias:input('alias').value.trim(),command:input('cmd').value.trim().toLowerCase()})
 el('join').onsubmit=e=>{e.preventDefault();void send('command',{alias:input('alias').value.trim(), command:input('cmd').value.trim().toLowerCase()})}
 el('pause').onclick=()=>void send('control',{action:state?.paused?'resume':'pause'})
 el('crowd').onclick=()=>void send('control',{action:'crowd'})
 el('rain').onclick=()=>void send('control',{action:'rain'})
+el('croc').onclick=()=>void send('control',{action:'croc'})
 let logId=-1
 connect(s=>{
+  if (s.phase==='celebrar' && (state?.phase!=='celebrar' || state?.roundId!==s.roundId || state?.progressMessage!==s.progressMessage)) void readProfile()
+  el('save-warning').textContent=s.progressMessage || ''
+  el('save-warning').hidden=!s.progressMessage
   state=s;el('round').textContent=String(s.roundId).padStart(2,'0')
   el('timer').textContent=clock(s.left);el('round-phase').textContent=s.paused?'En pausa':phases[s.phase]
   el('pause').textContent=s.paused?'Reanudar ronda':'Pausar ronda'
@@ -57,7 +90,7 @@ connect(s=>{
   }
   buttons()
 },s=>{
-  if(s && !online)void authenticate().catch(()=>feedback('No se pudo iniciar la sesión local. Recargá esta página.',true))
+  if(s && !online)void authenticate().then(readProfile).catch(()=>feedback('No se pudo iniciar la sesión local. Recargá esta página.',true))
   online=s;el('connection').textContent=s?'Conectado':'Reconectando'
   el('connection').classList.toggle('online',s);buttons()
 })

@@ -10,5 +10,10 @@
   "simulatorSize": 50,
   "rainAtBattleSecond": 30,
   "rainDuration": 12,
-  "rainWarning": 3
+  "rainWarning": 3,
+  "crocAtBattleSecond": 50,
+  "crocDuration": 18,
+  "crocWarning": 3,
+  "crocHealth": 30,
+  "crocDamageDivisor": 4
 }

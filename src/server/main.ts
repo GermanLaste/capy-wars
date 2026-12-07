@@ -1,11 +1,13 @@
 import Fastify from 'fastify'
 import files from '@fastify/static'
 import { WebSocketServer, WebSocket } from 'ws'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { z } from 'zod'
 import { Round } from '../game/round'
 import { commandSchema } from '../contracts/arena'
+import { localIdentity, profile, qualifyingSeconds } from '../contracts/progress'
+import { Profiles } from './profiles'
 import settings from '../../config/game.json'
 
 const port = z.coerce.number().int().min(1).max(65535).parse(process.env.PORT || 3000)
@@ -13,7 +15,33 @@ const host = '127.0.0.1'
 const authority = host + ':' + port
 const origin = 'http://' + authority
 const session = randomBytes(24).toString('hex')
-const round = new Round()
+const broadcastId = randomUUID()
+const profiles = new Profiles(resolve(process.env.CAPY_DATA_DIR || 'data/simulator'))
+const round = new Round(id => profiles.xp(id))
+let settled = 0
+let retryAfter = 0
+round.progressMessage = profiles.warning
+
+function settle() {
+  if (round.phase !== 'celebrar' || settled === round.roundId) return true
+  if (Date.now() < retryAfter) return false
+  try {
+    profiles.settle(broadcastId,round.roundId,round.eligible().map(a=>a.id))
+    round.showAwards()
+    settled = round.roundId
+    round.progressMessage = profiles.warning
+    return true
+  } catch {
+    retryAfter = Date.now()+1500
+    round.progressMessage = 'Esperando guardar la XP. El resultado se conserva y se reintenta automáticamente.'
+    return false
+  }
+}
+function step() {
+  if (!settle()) return false
+  round.tick()
+  return settle()
+}
 const app = Fastify({ bodyLimit: 2048 })
 const connections = new WebSocketServer({ noServer: true, maxPayload: 1024 })
 app.addHook('onRequest', async (req, res) => {
@@ -21,7 +49,7 @@ app.addHook('onRequest', async (req, res) => {
   if (req.method === 'POST' && (req.headers.origin !== origin || req.headers['x-capy-session'] !== session))
     return res.code(403).send({ text: 'Reabrí el panel local para operar.' })
 })
-app.get('/health', async () => ({ ok: true, game: 'CAPY WARS', roundId: round.roundId, mode: 'simulador' }))
+app.get('/health', async () => ({ ok: true, game: 'CAPY WARS', version:'0.3.0', roundId: round.roundId, mode: 'simulador' }))
 app.get('/api/session', async (req,res) => {
   res.header('Cache-Control','no-store')
   if(req.headers['x-capy-panel'] !== 'local') return res.code(403).send()
@@ -33,10 +61,45 @@ app.post('/api/command', async (req,res) => {
   const { command, alias } = result.data
   return round.join(alias, command === '!capi' ? 'capi' : 'ganso')
 })
+app.post('/api/profile', async (req,res) => {
+  const result = commandSchema.pick({alias:true}).safeParse(req.body)
+  if (!result.success) return res.code(400).send({text:'Revisá el alias del espectador.'})
+  return profile(profiles.xp(localIdentity(result.data.alias)))
+})
+// Fast-forward real simulation ticks. Each press completes one eligible test round.
+app.post('/api/rehearse', async (req,res) => {
+  const result = commandSchema.safeParse(req.body)
+  if (!result.success || round.paused) return res.code(400).send({text:'Reanudá la partida y elegí un alias y un equipo.'})
+  const {alias,command} = result.data
+  const team = command === '!capi' ? 'capi' : 'ganso'
+  const id = localIdentity(alias)
+  const blocked = () => res.code(503).send({text:round.progressMessage})
+  if (!settle()) return blocked()
+  while (round.phase === 'celebrar') if (!step()) return blocked()
+  round.join(alias,team)
+  const actor = round.actors.get(id)!
+  const tooLate = round.phase === 'disputar' && round.time-actor.born + settings.battle-round.elapsed/settings.tickHz < qualifyingSeconds
+  const finishBattle = () => {
+    while (round.phase !== 'celebrar') if (!step()) return false
+    return true
+  }
+  if (!finishBattle()) return blocked()
+  if (tooLate) {
+    const closingRound = round.roundId
+    while (round.roundId === closingRound) if (!step()) return blocked()
+    round.join(alias,team)
+    if (!finishBattle()) return blocked()
+  }
+  return {text:alias+' · '+profiles.xp(id)+' XP guardada.'}
+})
 app.post('/api/control', async (req,res) => {
-  const result = z.object({ action: z.enum(['pause','resume','crowd','rain']) }).safeParse(req.body)
+  const result = z.object({ action: z.enum(['pause','resume','crowd','rain','croc']) }).safeParse(req.body)
   if (!result.success) return res.code(400).send({ text: 'Acción desconocida.' })
   const { action } = result.data
+  if (action === 'croc') {
+    if (!round.callCrocodile()) return res.code(409).send({ text: 'La invasión está disponible solo en una ronda de cocodrilo sin pausar.' })
+    return { text: '¡El cocodrilo invade el islote!' }
+  }
   if (action === 'rain') {
     if (!round.callRain()) return res.code(409).send({ text: 'Esperá una ronda en disputa con la lluvia disponible.' })
     return { text: '¡Se viene la lluvia de naranjas!' }
@@ -65,7 +128,7 @@ app.server.on('upgrade', (req,socket,head) => {
 await app.listen({ host, port })
 let ticks = 0
 const timer = setInterval(() => {
-  round.tick()
+  step()
   if(++ticks % (settings.tickHz/settings.snapshotHz) !== 0 || connections.clients.size === 0) return
   const packet = JSON.stringify(round.snapshot())
   for (const client of connections.clients) {

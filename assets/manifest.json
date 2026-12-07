@@ -1,4 +1,9 @@
 [
+  { "id": "boss.croc", "file": "croc.png", "w": 512, "h": 512, "alpha": true, "source": "scripts/assets.mjs" },
+  { "id": "rank.capi.warrior", "file": "capi-warrior.png", "w": 256, "h": 256, "alpha": true, "source": "scripts/assets.mjs" },
+  { "id": "rank.capi.legendary", "file": "capi-legendary.png", "w": 256, "h": 256, "alpha": true, "source": "scripts/assets.mjs" },
+  { "id": "rank.ganso.warrior", "file": "ganso-warrior.png", "w": 256, "h": 256, "alpha": true, "source": "scripts/assets.mjs" },
+  { "id": "rank.ganso.legendary", "file": "ganso-legendary.png", "w": 256, "h": 256, "alpha": true, "source": "scripts/assets.mjs" },
   { "id": "ui.capi", "file": "capi-portrait.png", "w": 192, "h": 192, "alpha": true, "source": "scripts/portraits.mjs" },
   { "id": "ui.ganso", "file": "ganso-portrait.png", "w": 192, "h": 192, "alpha": true, "source": "scripts/portraits.mjs" },
   { "id": "ui.orange", "file": "orange-portrait.png", "w": 192, "h": 192, "alpha": true, "source": "scripts/portraits.mjs" },
