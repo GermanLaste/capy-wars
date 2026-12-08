@@ -13,6 +13,8 @@ export class Studio {
   private until = 0
   private aliasesHidden=false
   private effectsEnabled = true
+  private musicEnabled = true
+  private hitsEnabled = true
   private muted = false
   private totals = new Map<string,GiftRow>()
   private giftIds = new Set<string>()
@@ -32,6 +34,14 @@ export class Studio {
   }
   act(input: Action) {
     this.advance()
+    if(input.action==='music-on'||input.action==='music-off'){
+      this.musicEnabled=input.action==='music-on'
+      return this.musicEnabled?'Música activada.':'Música apagada.'
+    }
+    if(input.action==='hits-on'||input.action==='hits-off'){
+      this.hitsEnabled=input.action==='hits-on'
+      return this.hitsEnabled?'Impactos activados.':'Impactos apagados.'
+    }
     if(input.action==='aliases-off'||input.action==='aliases-on'){
       this.aliasesHidden=input.action==='aliases-off'
       return this.aliasesHidden?'Alias ocultos en la arena.':'Alias visibles en la arena.'
@@ -73,7 +83,7 @@ export class Studio {
   gifts() { return [...this.totals.values()].reverse() }
   snapshot():StudioState {
     this.advance()
-    return {aliasesHidden:this.aliasesHidden,effectsEnabled:this.effectsEnabled,session:this.session,comment:this.comment,muted:this.muted,queued:this.queue.length,
+    return {musicEnabled:this.musicEnabled,hitsEnabled:this.hitsEnabled,aliasesHidden:this.aliasesHidden,effectsEnabled:this.effectsEnabled,session:this.session,comment:this.comment,muted:this.muted,queued:this.queue.length,
       gifts:this.gifts().slice(0,3),storm:this.giftIds.size,stormAt:this.stormAt}
   }
 }

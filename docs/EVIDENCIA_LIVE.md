@@ -49,7 +49,7 @@ Selección intencional congelada el 7 dic. **Nueve grabaciones públicas atribui
 
 ## Ideas para después de las dos primeras pruebas
 
-Los esfuerzos son estimaciones para una persona. Las mecánicas competitivas siguen siendo las de la v0.5.0. Cada idea necesita su control propio.
+Los esfuerzos son estimaciones para una persona. La comparación original tomó como referencia las mecánicas de v0.5.0. La versión jugable actual se describe en el [estado del proyecto](ESTADO.md). Cada idea necesita su control propio.
 
 | Prioridad y propuesta | Momento, conducta esperada y fundamento | Operación, arte y técnica | Métrica, equidad y descarte |
 |---|---|---|---|

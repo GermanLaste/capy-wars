@@ -1,13 +1,17 @@
+import {applyTheme,theme} from '../contracts/tema'
 import Phaser from 'phaser'
 import './style.css'
-import { renderStudio, disconnectStudio } from './studio'
+import { renderProgram } from './programa'
+import { drawGift } from './regalos-mapa'
+import { renderStudio, disconnectStudio, manualBroadcast } from './studio'
 import { center, teams, orders, names, roleHealth, type Snapshot, type Unit } from '../contracts/arena'
 import { clock, connect, phases } from '../contracts/live'
 import settings from '../../config/game.json'
 
+applyTheme()
 const find = (id: string) => document.getElementById(id)!
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-const colors = { capi: 0xffa750, ganso: 0x74e3de }
+const colors = { capi: parseInt(theme.capi.color.slice(1),16), ganso:parseInt(theme.ganso.color.slice(1),16) }
 function set(id: string, value: string) {
   const el = find(id)
   if (el.textContent !== value) el.textContent = value
@@ -46,7 +50,7 @@ function announcement(s: Snapshot) {
   } else if (s.tactics.open) {
     kind='vote'; title='!guardia · !atajo · !impulso'; caption='VOTÁ POR TU EQUIPO · '+s.tactics.seconds+' S'
   } else if (s.tactics.resultUntil>s.time) {
-    kind='order'; title='Capis · '+s.tactics.result.capi; caption='GANSOS · '+s.tactics.result.ganso.toUpperCase()
+    kind='order'; title=theme.capi.short+' · '+s.tactics.result.capi; caption=names.ganso.toUpperCase()+' · '+s.tactics.result.ganso.toUpperCase()
   } else if (welcome && welcome.until > s.time) {
     kind = 'entry'; icon = welcome.unit.team; caption = 'ENTRÓ A ' + names[welcome.unit.team].toUpperCase()
     if (welcome.unit.rank !== 'Común') caption += ' · ' + welcome.unit.rank.toUpperCase()
@@ -62,7 +66,7 @@ function announcement(s: Snapshot) {
     noticeKey = key
     box.dataset.kind = kind
     const img = find('notice-icon') as HTMLImageElement
-    img.src = icon === 'croc' ? '/croc.png' : '/' + icon + '-portrait.png'
+    img.src = icon==='capi'||icon==='ganso'?theme[icon].portrait:icon==='croc'?'/croc.png':'/orange-portrait.png'
     box.classList.remove('pop')
     if (kind && !reduced.matches) { void box.offsetWidth; box.classList.add('pop') }
   }
@@ -88,16 +92,17 @@ class Pond extends Phaser.Scene {
   private round = -1
   private lastTime = -1
   private ink!: Phaser.GameObjects.Graphics
+  private giftInk!: Phaser.GameObjects.Graphics
 
   preload() {
     for (const order of orders) this.load.image(order,'/orden-'+order+'.png')
-    this.load.image('pond','/pond.png')
+    this.load.image('pond',theme.map)
     this.load.image('orange','/orange-portrait.png')
     this.load.image('croc','/croc.png')
-    for (const team of ['capi','ganso']) for (const tier of ['warrior','legendary'])
-      this.load.image(team+tier,'/'+team+'-'+tier+'.png')
-    for (const team of ['capi','ganso']) for (const role of ['guardian','runner','skirmisher'])
-      this.load.image(team + role, '/' + team + '-' + role + '.png')
+    for (const team of teams) for (const tier of ['warrior','legendary'])
+      this.load.image(team+tier,theme[team].sprites+'-'+tier+'.png')
+    for (const team of teams) for (const role of ['guardian','runner','skirmisher'])
+      this.load.image(team + role, theme[team].sprites+'-'+role+'.png')
   }
   create() {
     this.add.image(0,0,'pond').setOrigin(0).setDisplaySize(360,640)
@@ -112,6 +117,7 @@ class Pond extends Phaser.Scene {
       }
     }
     this.ink = this.add.graphics().setDepth(719)
+    this.giftInk = this.add.graphics().setDepth(718)
     this.cameras.main.setZoom(1.53).centerOn(center.x,center.y)
     find('scene').dataset.ready = 'true'
     find('scene').dataset.camera = 'arena'
@@ -155,7 +161,11 @@ class Pond extends Phaser.Scene {
   }
   update(_time: number, delta: number) {
     const s = latest
+    this.giftInk.clear()
     if (!s) return
+    if (!manualBroadcast && !s.paused && s.studio?.effectsEnabled && s.support?.cue) {
+      drawGift(this.giftInk,s.support.cue,Date.now(),reduced.matches)
+    }
     this.frameCount++
     if(_time-this.windowAt>=1000){
       if(this.windowAt)find('scene').dispatchEvent(new CustomEvent('arena-fps',{detail:this.frameCount*1000/(_time-this.windowAt)}))
@@ -178,6 +188,21 @@ class Pond extends Phaser.Scene {
     this.drawFruit(s,animate)
     this.drawCrocodile(s)
     this.ink.clear()
+    if (animate && s.phase === 'disputar') {
+      for (const ko of s.knockouts ?? []) {
+        const t = (s.time-ko.at)/0.6
+        if (t < 0 || t >= 1) continue
+        const spread=1+t*1.7
+        this.ink.fillStyle(0x752638,(1-t)*.8).fillRect(ko.x-3*spread,ko.y,6*spread,2)
+        for (let i=0; i<10; i++) {
+          const angle = (i+0.5)*Math.PI/10
+          const x = ko.x + Math.cos(angle)*(4+20*t)
+          const y = ko.y - 5 - Math.sin(angle)*(5+31*t) + 24*t*t
+          this.ink.fillStyle(i%2 ? 0xaa2344 : 0xec4955, 1-t*t)
+            .fillRect(Math.round(x), Math.round(y), i%3+2, i%2+2)
+        }
+      }
+    }
     const splash = s.croc.splash
     if (splash && animate) {
       const t = (s.time-splash.at)/.6
@@ -257,9 +282,27 @@ class Pond extends Phaser.Scene {
 new Phaser.Game({ type: Phaser.CANVAS, width:360,height:640,parent:'scene',backgroundColor:'#51afab',
   pixelArt:true, antialias:false, audio:{noAudio:true}, banner:false, scene:Pond,
   scale:{mode:Phaser.Scale.NONE}, fps:{target:60,limit:60} })
+let lastLeader:Unit['team']|null=null, leadUntil=0
 connect(s => {
-  renderStudio(s.studio,s.paused,s.support)
+  renderStudio(s.studio,s.paused,s.support,s)
+  renderProgram(s,manualBroadcast)
   const previous = latest
+  const samePlay=previous?.roundId===s.roundId && previous.studio?.session===s.studio?.session &&
+    previous.time<=s.time && s.time-previous.time<1
+  if(!samePlay){lastLeader=null;leadUntil=0}
+  const leader=s.score.capi===s.score.ganso?null:s.score.capi>s.score.ganso?'capi':'ganso'
+  if(leader && lastLeader && lastLeader!==leader){
+    leadUntil=s.time+2.5
+    set('lead-change','↗ '+names[leader])
+  }
+  if(leader)lastLeader=leader
+  find('lead-change').hidden=s.phase!=='disputar'||s.time>=leadUntil||s.studio?.effectsEnabled===false
+  for(const team of teams){
+    const scoreBox=find(team==='capi'?'c-score':'g-score').closest('.team')!
+    if(samePlay && s.oranges[team]>previous.oranges[team] && s.studio?.effectsEnabled!==false && !reduced.matches){
+      scoreBox.classList.remove('delivery');void (scoreBox as HTMLElement).offsetWidth;scoreBox.classList.add('delivery')
+    }
+  }
   latest = s
   if (!previous || previous.studio?.session!==s.studio?.session || previous.studio?.aliasesHidden!==s.studio?.aliasesHidden || previous.roundId !== s.roundId || previous.time > s.time) welcome = undefined
   if (!previous || s.time<previous.time || s.time-previous.time<1.1) {
@@ -311,7 +354,8 @@ connect(s => {
     meter.value=s.croc.hits[team]
     set('hits-'+team,s.croc.hits[team]+'/'+s.croc.goals[team])
   }
-  set('order-stock',closing?'Reservá tu bando para la próxima ronda':'Órdenes '+s.tactics.stock.capi+' / '+s.tactics.stock.ganso+(s.cheers?'　·　!alentar '+s.cheers.capi+' / '+s.cheers.ganso:''))
+  const rematchHint = s.autoRematch ? 'Tu personaje vuelve · Elegí otro bando para cambiar' : 'Para cambiar de bando, elegí el otro equipo ahora'
+  set('order-stock',closing?rematchHint:'Órdenes '+s.tactics.stock.capi+' / '+s.tactics.stock.ganso+(s.cheers?'　·　!alentar '+s.cheers.capi+' / '+s.cheers.ganso:''))
   const eventTimer = croc === 'scheduled' ? 'COCODRILO EN '+clock(s.croc.seconds)
     : croc === 'warning' ? 'INVASIÓN EN '+clock(s.croc.seconds)
     : croc === 'active' ? 'INVASIÓN · '+clock(s.croc.seconds)
@@ -324,6 +368,6 @@ connect(s => {
     s.slice ? (s.slice.phase==='finished'?'GAJO · FINALIZADO':('GAJO '+direction+' '+clock(s.slice.seconds))) : croc==='tied' ? 'SALPICÓN EMPATADO' : eventTimer)
   announcement(s)
 },status => {
-  set('mode',status ? 'MODO PRUEBA' : 'RECONECTANDO')
-  if (!status) { latest = undefined; welcome = undefined; disconnectStudio() }
+  set('mode',status ? (manualBroadcast?'PARTIDA LOCAL · CHAT MANUAL':'MODO PRUEBA') : 'RECONECTANDO')
+  if (!status) { latest = undefined; welcome = undefined; disconnectStudio(); renderProgram() }
 })

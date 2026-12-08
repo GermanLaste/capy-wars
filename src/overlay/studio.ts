@@ -1,27 +1,55 @@
-import { designNames, type SupportView } from '../contracts/support'
+import {theme} from '../contracts/tema'
+import { arcadeAudio, stopArcade } from './arcade-audio'
+import { designs, gifts, powerRules, type SupportView } from '../contracts/support'
 import type { StudioState } from '../contracts/studio'
+import type { Snapshot } from '../contracts/arena'
+import script from '../../assets/radio/guion.json'
 
 const node = (id:string)=>document.getElementById(id)!
 const button = node('audio-on') as HTMLButtonElement
+const giftMenu = node('gift-menu')
+const chips=new Map(designs.map(design=>{
+  const gift=gifts[design], chip=document.createElement('span')
+  chip.textContent=gift.emoji
+  chip.title=gift.name+' · '+gift.effect
+  chip.setAttribute('role','img')
+  chip.setAttribute('aria-label',chip.title)
+  giftMenu.append(chip)
+  return [design,chip] as const
+}))
+const sparks=node('sparkles')
+const giftGuide=document.createElement('b')
+giftGuide.id='gift-guide'
+const powerLabel=document.createElement('small')
+powerLabel.id='power-label'
+giftMenu.prepend(powerLabel)
+giftMenu.append(giftGuide)
+const bursts=node('chat-bursts')
+let burstKey=''
+for(let i=0;i<5;i++)sparks.append(document.createElement('i'))
 const synth = window.speechSynthesis
+export const manualBroadcast=new URLSearchParams(location.search).get('emision')==='manual'
 const preview = window.self !== window.top
-let enabled = false, session = '', lastComment = -1, lastStorm = -1
-const media=node('support-video') as HTMLVideoElement
+// An OBS browser source can opt in to local audio whenever the scene is reopened.
+let enabled = !preview && 'obsstudio' in window && new URLSearchParams(location.search).get('radio')==='1'
+let session = '', lastComment = -1
 const crest=node('support-crest') as HTMLImageElement
-const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let mediaKey=''
-function clearMedia(){
-  mediaKey=''
-  media.pause()
-  media.hidden=true
-  crest.hidden=true
-}
 let hiddenAliases=false
 let active: SpeechSynthesisUtterance | undefined
-button.hidden = preview
+let player:HTMLAudioElement|undefined
+let request:AbortController|undefined
+let objectUrl=''
+let captionTimeout:ReturnType<typeof setTimeout>|undefined
+let lastCue='',silenced=true
+button.hidden = preview || enabled
 const voice = ()=>synth?.getVoices().find(v=>v.localService && /^es(?:[-_]|$)/i.test(v.lang))
 
 function stop() {
+  request?.abort();request=undefined
+  clearTimeout(captionTimeout)
+  if(player){player.onended=null;player.onerror=null;player.onplaying=null;player.pause();player.removeAttribute('src');player.load();player=undefined}
+  node('radio-caption').hidden=true
+  if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=''}
   const speaking=active
   active=undefined
   if (speaking) synth?.cancel()
@@ -49,89 +77,150 @@ function speak(text:string) {
     button.hidden=false
     button.textContent='Reactivar voz'
   }
+  line.rate=0.96
   synth.speak(line)
+}
+async function play(url:string,caption:string,fallback:boolean){
+  stop()
+  if(fallback){
+    const controller=new AbortController()
+    request=controller
+    try{
+      const response=await fetch(url,{signal:controller.signal,cache:'no-store'})
+      if(controller.signal.aborted)return
+      if(!response.ok){if(response.status===503)speak(caption);return}
+      const blob=await response.blob()
+      if(controller.signal.aborted)return
+      url=objectUrl=URL.createObjectURL(blob)
+    }catch{return}
+    finally{if(request===controller)request=undefined}
+  }
+  const audio=new Audio(url)
+  player=audio
+  const end=()=>{if(player===audio){player=undefined;node('radio-caption').hidden=true;node('host-rail').classList.remove('talking')}}
+  audio.onplaying=()=>{
+    if(player!==audio)return
+    node('host-rail').classList.add('talking')
+    if(!fallback){node('radio-caption').textContent=caption;node('radio-caption').hidden=false}
+  }
+  audio.onended=end
+  const failed=()=>{if(player!==audio)return;end();if(fallback)speak(caption)}
+  audio.onerror=failed
+  void audio.play().catch(error=>{
+    if(player===audio && error?.name==='NotAllowedError'){
+      end();enabled=false;button.hidden=preview;button.textContent='Activar voz'
+    }else failed()
+  })
+}
+function editorial(s:Snapshot):keyof typeof script|''{
+  const p=s.program
+  if(p?.replay)return 'repeticion'
+  if(p?.coverVisible)return 'portada'
+  if(p?.raceVisible&&p.race)return p.race.phase==='voto'?'lancha':p.race.phase==='carrera'?'carrera':'final'
+  if(p?.pledge&&!p.pledge.done)return p.pledge.kind
+  if(p?.desk)return p.focus
+  if(s.phase==='celebrar'&&s.winner)return s.winner
+  if(s.tactics.open)return 'orden'
+  if(s.croc.phase==='warning')return 'cocodrilo'
+  if(s.rain.phase==='warning')return 'lluvia'
+  if(s.slice?.phase==='warning')return 'gajo'
+  return ''
 }
 synth?.getVoices()
 button.onclick=()=>{
   enabled=true
   button.hidden=true
-  speak('Radio Terma al aire.')
+  if(!silenced)play('/radio/cortina/aire',script.aire,false)
 }
 
-export function renderStudio(s:StudioState|undefined, paused:boolean, support?:SupportView) {
+export function renderStudio(s:StudioState|undefined, paused:boolean, support?:SupportView, arena?:Snapshot) {
+  giftMenu.hidden = !support || manualBroadcast
+  const messages=arena?.chatBursts??[]
+  const key=messages.map(entry=>entry.command+' '+entry.count).join('|')
+  if(burstKey!==key){
+    bursts.replaceChildren(...messages.map(({command,count})=>{
+      const label=document.createElement('b')
+      const display=command==='!capi'?theme.capi.command:command==='!ganso'?theme.ganso.command:command
+      label.textContent=display+(count>1?' ×'+count:'')
+      return label
+    }))
+    burstKey=key
+  }
   if(!s)return
   const fresh=session!==s.session || hiddenAliases!==!!s.aliasesHidden
   hiddenAliases=!!s.aliasesHidden
   session=s.session
   const comment=s.comment
   const id=comment?.id ?? 0
+  silenced=paused||s.muted
   if(fresh || id!==lastComment){
     stop()
     node('bubble').hidden=!comment
     node('speaker').textContent=comment?.alias ?? ''
     node('quote').textContent=comment?.text ?? ''
-    if(comment && !fresh && !paused && !s.muted && comment.voice && enabled && !preview) speak(comment.text)
+    if(comment && !fresh && !silenced && comment.voice && enabled && !preview)play('/radio/comentario/'+s.session+'/'+comment.id,comment.text,true)
     lastComment=id
   }
-  if(paused || s.muted)stop()
-  const revision=support?.revision??s.storm
-  if(fresh || lastStorm!==revision){
-    node('donors').replaceChildren(...(support?.donors??s.gifts).map(row=>{
-      const item=document.createElement('li')
-      const name=document.createElement('span')
-      name.textContent=row.alias
-      const count=document.createElement('b')
-      count.textContent='🌹×'+row.count
-      item.append(name,count)
-      return item
-    }))
-    lastStorm=revision
+  const cueKey=arena?editorial(arena):''
+  if(cueKey!==lastCue&&cueKey&&!fresh&&!paused&&!comment){
+    if(!silenced&&enabled&&!preview)void play('/radio/cortina/'+cueKey,script[cueKey],false)
+    else{
+      clearTimeout(captionTimeout)
+      node('radio-caption').textContent=script[cueKey];node('radio-caption').hidden=false
+      captionTimeout=setTimeout(()=>{node('radio-caption').hidden=true},4000)
+    }
   }
+  lastCue=cueKey
+  if(silenced&&(player||active||request))stop()
+  if(arena)arcadeAudio(arena,enabled&&!preview,!!player||!!active,()=>{
+    enabled=false;button.hidden=preview;button.textContent='Activar sonido'
+  })
   node('field').classList.toggle('effects-off',!s.effectsEnabled)
   const legacyStorm=!support && s.storm>0 && Date.now()-s.stormAt<2000
-  const cue=s.effectsEnabled && !paused ? support?.cue??(legacyStorm?{design:'storm' as const,side:'neutral' as const,start:s.stormAt,end:s.stormAt+2000}:null) : null
+  const cue=!manualBroadcast && s.effectsEnabled && !paused ? support?.cue??(legacyStorm?{design:'storm' as const,side:'neutral' as const}:null) : null
   const rail=node('gift-rail')
-  rail.dataset.design=cue?.design??''
+  const design=cue?.design
+  const available=support?.available??designs.slice(0,4)
+  const powered=arena?.pilot==='poderes'
+  const grant=powered?arena?.lastPower:undefined
+  powerLabel.hidden=!powered
+  const heading=arena?.phase==='celebrar'?'PODER PARA LA REVANCHA':'GUERRA DE REGALOS'
+  powerLabel.textContent=heading+' · '+(grant?gifts[grant.design].emoji+' ×'+grant.count+' '+theme[grant.team].short:'PODER POR UNIDAD')
+  const spotlight=powered?undefined:design
+  const featured=spotlight??available[Math.floor((arena?.time??0)/5)%available.length]
+  if(featured){
+    const item=gifts[featured]
+    const explanation=item.emoji+'  '+(powered?powerRules[featured]:item.effect)
+    if(giftGuide.textContent!==explanation)giftGuide.textContent=explanation
+  }
+  for(const [key,chip] of chips){
+    chip.hidden=!available.includes(key)
+    chip.classList.toggle('on',key===(powered?featured:design))
+    const title=gifts[key].name+' · '+(powered?powerRules[key]:gifts[key].effect)
+    if(chip.title!==title){chip.title=title;chip.setAttribute('aria-label',title)}
+  }
+  rail.hidden=!cue
+  rail.dataset.design=design??''
   rail.dataset.side=cue?.side??''
-  crest.hidden=!cue || cue.side==='neutral'
-  if(cue && crest.dataset.side!==cue.side){
-    crest.dataset.side=cue.side
-    crest.src=cue.side==='ganso'?'/ganso-portrait.png':'/capi-portrait.png'
-  }
-  const effect=cue?.design==='wave'?'ola':cue?.design==='flag'?'bandera':''
-  const key=effect && !reduced.matches && cue?s.session+'/'+cue.start:''
-  if(!key){if(mediaKey)clearMedia();crest.hidden=!cue || cue.side==='neutral'}
-  else if(mediaKey!==key && cue){
-    mediaKey=key;media.hidden=true
-    media.src='/media/tribuna/'+effect+'.webm'
-    media.onloadedmetadata=()=>{
-      if(mediaKey!==key)return
-      const age=Math.max(0,(Date.now()-cue.start)/1000)
-      if(Date.now()>=cue.end || !Number.isFinite(media.duration))return
-      media.currentTime=age%media.duration
-      media.play().then(()=>{if(mediaKey===key)media.hidden=false}).catch(()=>{})
+  if(cue){
+    const gift=gifts[cue.design]
+    if(rail.ariaLabel!==gift.effect)rail.setAttribute('aria-label',gift.effect)
+    if(node('support-art').textContent!==gift.art)node('support-art').textContent=gift.art
+    crest.hidden=cue.side==='neutral'
+    if(cue.side!=='neutral' && crest.dataset.side!==cue.side){
+      crest.dataset.side=cue.side
+      crest.src=theme[cue.side].portrait
     }
-    media.loop=true
   }
-  node('field').classList.toggle('storm',cue?.design==='storm')
-  const label=(id:string,value:string)=>{if(node(id).textContent!==value)node(id).textContent=value}
-  label('support-title',cue ? designNames[cue.design].toUpperCase() : 'TRIBUNA')
-  label('support-art',cue ? {storm:'☁️ ϟ',wave:'🌊 ≋',flag:'⚑',parade:'🍊 🪶 🍊'}[cue.design] : '🍊 🪶')
-  label('support-detail',cue ? (cue.side==='neutral'?'TRIBUNA':cue.side==='capi'?'CAPIBARAS':'GANSOS') :
-    support?'APOYOS · '+support.totals.capi+' / '+support.totals.ganso:'ROSA · TORMENTA')
-  label('combo',support?.partial?'Combo ×'+support.partial+' · en curso':'')
+  node('field').classList.toggle('storm',design==='storm')
 }
 export function disconnectStudio(){
-  clearMedia()
+  stopArcade()
+  giftMenu.hidden = true
+  node('gift-rail').hidden=true
   stop()
   session=''
+  silenced=true;lastCue=''
   node('bubble').hidden=true
-  node('donors').replaceChildren()
   node('field').classList.remove('storm')
-  node('gift-rail').dataset.design=''
-  node('gift-rail').dataset.side=''
-  node('support-title').textContent='TRIBUNA'
-  node('support-detail').textContent='Reconectando'
-  node('support-art').textContent='🍊 🪶'
-  node('combo').textContent=''
 }

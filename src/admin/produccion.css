@@ -1,0 +1,17 @@
+.desk-nav {display:flex;gap:4px;padding:5px;background:#173d35;border-radius:12px;flex-wrap:wrap}
+.desk-nav a {flex:1;padding:8px;color:#fff4d5;text-align:center;font-weight:750;text-decoration:none;border-radius:8px}
+.desk-nav a:is(:focus-visible,:hover){background:#345e4b}
+.production {border-top:5px solid #b86429}
+.production input {width:100%}
+.production label,.radio-audition label {display:block;font-weight:700;margin:12px 0 5px}
+.show-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
+.show-controls button {min-height:40px;background:#f8f1d9;border:1px solid #b8b596;border-radius:8px;color:#283c30;font-weight:700;text-align:left;padding:8px 10px;cursor:pointer}
+.show-controls button:first-child{background:#f8d596;border-color:#c79952}
+.show-controls button:enabled:hover {background:#f5e4b9}
+.show-controls button:disabled {opacity:.48;cursor:default}
+.production summary {cursor:pointer;font-weight:700}
+.production details {border-top:1px solid #d2d5c5;padding-top:12px}
+#format-feedback {font-size:14px;color:#375d41;min-height:1.3em;margin:8px 0}
+.radio-audition audio{width:100%;height:36px}
+.card:target {outline:2px solid #b97a37;outline-offset:3px}
+@media(min-width:800px){.preview{position:sticky;top:12px;align-self:start}.preview iframe{max-height:75vh}}

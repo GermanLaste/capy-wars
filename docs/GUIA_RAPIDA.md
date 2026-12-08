@@ -3,7 +3,7 @@
 Abrí [el panel](http://127.0.0.1:3000/admin) y [el juego](http://127.0.0.1:3000/overlay) en la PC que ejecuta CAPY WARS. El panel incluye una vista en vivo del mismo estanque.
 
 1. En el panel, escribí tu alias y elegí Capibaras o escribí `!capi`. Pulsá **Enviar**. Tu unidad aparece en la base inferior con tu alias. Los gansos empiezan arriba.
-2. Repetí el mensaje con el mismo alias. El panel confirma tu equipo y el contador conserva una sola participación. Durante el resultado, las altas se reservan para la próxima ronda.
+2. Repetí el mensaje con el mismo alias. El panel confirma tu equipo y el contador conserva una sola participación. Tu personaje vuelve automáticamente en cada ronda de esta sesión. Para cambiar de bando, enviá el nuevo equipo durante el resultado. También podés entrar por primera vez en ese momento.
 3. **Simular 50 espectadores** agrega 25 por equipo. Hay además un NPC por bando. El contador del panel incluye a los participantes simulados y excluye los NPC.
 4. **Pausar ronda** congela el reloj y el juego. Podés recargar cualquiera de las dos pestañas y recuperar la ronda que corre en el servidor.
 5. En los segundos 20–26 y 72–78 de disputa aparece la votación. Usá los botones o enviá `!guardia`, `!atajo` o `!impulso`. Cada tres entregas de tu equipo cargan una orden. Podés votar antes de completar el depósito. El cierre usa el stock de ese instante.
@@ -12,9 +12,17 @@ Abrí [el panel](http://127.0.0.1:3000/admin) y [el juego](http://127.0.0.1:3000
 
 ## Cabina del ensayo
 
-- Abrí **Abrir juego** en una pestaña propia y pulsá **Activar voz** junto al carpincho. La lectura usa una voz española instalada en el navegador o sistema. La vista previa del panel muestra los subtítulos y deja la reproducción sonora a la pestaña del juego para evitar eco.
-- En **Cabina del directo**, ingresá el alias y un comentario que hayas revisado. **Aprobar y leer** lo pone en la cola. Podés saltar, vaciar la cola o silenciar la voz. Si falta una voz compatible, el comentario se sigue viendo en el globo.
-- Para probar una racha, entrá con un alias, elegí un festejo y escribí la cantidad acumulada. **Enviar parcial** muestra el combo. **Confirmar regalo** liquida la cantidad final. **Repetir cierre** demuestra la deduplicación. Una bandera espera una jugada y un desfile espera el cierre hasta ocho segundos. La tribuna admite un festejo principal cada seis segundos. **Alentar gratis** cuenta una ovación por persona y ronda.
+- Abrí **Abrir juego** en una pestaña propia y pulsá **Activar audio** junto al carpincho. En una fuente de navegador de OBS podés hacerlo desde **Interactuar**. La apertura, las jugadas y los resultados tienen locuciones locales incluidas. La vista previa del panel mantiene sus subtítulos.
+- En **Radio Terma**, ingresá el alias y un comentario revisado. **Aprobar y leer** usa la voz neuronal instalada con `python scripts/instalar-voz.py` (Python 3.11 probado, conexión durante la instalación). Ya instalada funciona sin conexión. Si el motor no está disponible, la arena intenta una voz española local del navegador y mantiene el texto visible. Podés saltar, vaciar la cola o silenciar. Las dos lecturas editoriales usan voces genéricas distintas. Para regenerar sus MP3 en desarrollo, ejecutá el instalador con `--segunda` y luego `python scripts/grabar-radio.py` con FFmpeg disponible.
+
+### Ensayar los seis formatos
+
+Ejecutá `npm run cabina` y abrí [Dirección de cancha](http://127.0.0.1:3016/admin#formatos). **Preparar ensayo de los seis formatos** carga un cierre con una decisión válida y arranca la siguiente disputa con tripulantes inscritos. Queda elegido el alias **Ganso 1**. **Repetir la decisión** muestra la alternativa durante diez segundos. **Volver a la cancha** retira la presentación.
+
+Para escuchar la cabina al abrir OBS, usá `http://127.0.0.1:3016/overlay?radio=1` en una fuente de navegador de 1080 × 1920 y activá **Controlar el audio mediante OBS**. En las propiedades avanzadas de audio de esa fuente, elegí **Monitorización y salida** para escuchar lo que queda grabado. En el ensayo local el fader quedó en −3 dB. Si aparece **Activar audio**, pulsalo desde **Interactuar**.
+
+Para la lancha, pulsá **Largar la lancha** y abrí **Participar con el alias elegido**. Votá una ruta y usá **Dar el relevo** cuando ese alias esté en pista. El siguiente intento muestra la huella de la mejor marca. La cabina guarda el récord en `data/cabina`; el partido y la XP de ensayo usan perfiles temporales. Podés firmar un desafío de terma o fruta durante la disputa. **Abrir la portada** muestra dos titulares del último cierre y recibe votos durante ocho segundos. En **Radio Terma**, cada botón de relator elige quién abre la dupla. Al terminar se muestran los puntos y entregas observados.
+- Para probar una racha, entrá con un alias, elegí un festejo y escribí la cantidad acumulada. **Enviar parcial** muestra el combo. **Confirmar regalo** liquida la cantidad final. **Repetir cierre** demuestra la deduplicación. En las escenas de reconocimiento, una bandera espera una jugada y un desfile espera el cierre hasta ocho segundos. La tribuna admite un festejo principal cada seis segundos. **Alentar gratis** cuenta una ovación por persona y ronda.
 - **Ocultar alias** retira nombres y comentarios personales de la arena. La cabina y el JSON de operador conservan el detalle sintético. **Descargar sesión JSON** incluye jugadas, votos, resultados, XP, unidades confirmadas y diagnósticos. Exportá antes de cambiar de escena en el ensayo guiado. Para comparar el JSON con sus eventos de entrada y comprobar cada ganador, usá `node scripts/conciliar.mjs archivo.json`.
 - **Revancha** muestra durante seis segundos la contribución de quien perdió. Con `!capi` o `!ganso` reservás una plaza para la siguiente ronda.
 - **Desactivar efectos** reduce el movimiento y apaga la tormenta en ambas vistas. El reloj y los comandos siguen disponibles.
@@ -27,7 +35,7 @@ Guerrero se desbloquea con 30 XP y Legendario con 100 XP. Son apariencias, no me
 
 ## Cómo se gana una ronda
 
-El marcador cuenta segundos de control. Cada bando aporta hasta seis unidades vivas al islote. Con presión igual, nadie suma. Ante empate final deciden las naranjas entregadas. Cada baja reaparece a los cinco segundos. Si un bando tuvo menos de 15 segundos de presencia inscrita, el cierre dice **Exhibición** y liquida la XP habitual.
+El marcador suma un punto por segundo de control. En Guerra de regalos también suma los puntos de banderas y confeti. Cada bando aporta hasta seis unidades vivas al islote. Con presión igual, nadie suma. Ante empate final deciden las naranjas entregadas. Cada baja reaparece a los cinco segundos. Si un bando tuvo menos de 15 segundos de presencia inscrita, el cierre dice **Exhibición** y liquida la XP habitual.
 
 **Para volver a encenderlo** abrí una terminal en la carpeta CAPY_WARS. Con Node y npm instalados, la primera instalación usa `npm ci`. Iniciá con `npm start` y mantené esa terminal abierta. Para detener esa instancia, presioná Ctrl+C. La dirección predeterminada usa el puerto 3000. Podés cambiarlo con la variable PORT.
 
@@ -44,3 +52,20 @@ npm.cmd start
 Abrí [el ensayo](http://127.0.0.1:3003/ensayo). **Votar una Guardia**, **Cierre de revancha**, **Ola inmediata**, **Bandera diferida** y **Gajo a la deriva** cargan puntos de partida reproducibles de semilla 571. **Ronda libre** inicia una partida limpia. El ensayo usa perfiles temporales. Desde otra terminal, `node scripts/demo.mjs` recorre las escenas en Edge y deja la ventana abierta. La arena para captura está en [overlay](http://127.0.0.1:3003/overlay).
 
 Para recuperar una sesión contable tras reiniciar, usá el modo normal con el mismo `CAPY_DATA_DIR` y el mismo `CAPY_LIVE_ID`. Las rachas conservan su atribución original. La nueva partida empieza en preparación. Sin un ID explícito, cada arranque abre una sesión nueva. Para recuperar la vista mientras el servidor sigue activo, recargá la página. Para ensayar con la rotación anterior, configurá `sliceEnabled` en `false` en `config/game.json` y reiniciá.
+
+## Operar la tribuna arcade
+
+- En **Dirección de cancha**, **Preparar 5 contra 5 sin votos automáticos** carga dos bandos parejos. Elegí el alias y votá por su bando cuando abra la ventana. Para el ensayo con ocho emojis abrí la arena normal. El catálogo público conserva etiquetas accesibles y el panel guarda los conteos por identidad.
+- En la radio podés apagar música, impactos y relato por separado. La base arcade tiene 16 compases a 140 BPM y vuelve al inicio cada 27,4 segundos. El relator reduce automáticamente el volumen del fondo. La pausa detiene los tres canales. En OBS usá la URL de la arena con `radio=1` y audio controlado mediante OBS.
+- Debajo de los emojis cambia una explicación cada cinco segundos. Cuando entra un regalo aparece su significado y se ve el efecto en la cancha. 🌹 trae lluvia y rayos, 🌊 cruza el estanque, ☄️ deja un cráter, 🚩 planta banderines tras una jugada, ✨ rodea la terma de luciérnagas, 🎉 lanza confeti, 🥁 dibuja ondas y 🎺 despide la ronda con lanchas. Con movimiento reducido aparece una escena fija durante el festejo. Las ocho escenas se ocultan al desactivar efectos.
+- Para operar con espectadores reales, iniciá una sesión limpia con `npm start` y usá **Vista para emitir** como fuente de navegador de OBS a 1080 × 1920. Copiá el alias y el comando que veas en el chat al panel. Esa vista oculta el catálogo, los festejos y las menciones a regalos de ensayo. El control de la sesión sigue en el panel. La función nativa de Regalos depende de la cuenta de TikTok. Para reconocer un envío real usá el registro del LIVE del anfitrión.
+- Para otra rivalidad editá `config/tema.json`. Por ejemplo, definí Argentina y Brasil con comandos distintos como `!arg` y `!bra`, dos colores, retratos y prefijos de imágenes. Cada prefijo debe tener los PNG de guardian, runner, skirmisher, warrior y legendary. Compilá y reiniciá la instancia. Los comandos originales siguen siendo válidos para reproducir historiales. Una edición completa por países requiere además locuciones y arte del escenario acordes con esa edición.
+
+## Guerra de regalos
+
+Abrí la cabina de ensayo con `npm run cabina` y elegí **Guerra de regalos · 5 contra 5** en Formatos. El botón prepara diez espectadores simulados y dos NPC. La cabina arranca en el puerto 3016 por defecto y muestra las direcciones en la terminal. Usá la vista **Abrir juego** para ver el catálogo del ensayo.
+
+1. Elegí un alias de la partida, por ejemplo **Capi 1**. Enviá cuatro veces `!capi` durante los siguientes cuatro segundos. La etiqueta inclinada cuenta los cuatro mensajes y el personaje conserva una sola plaza.
+2. En Regalo de prueba, elegí 🚩 y poné **5** unidades. Probá un parcial, confirmá y repetí el cierre. La primera confirmación agrega diez puntos para Capibaras. La repetición se identifica en el registro del operador.
+3. Observá la guía durante 40 segundos para leer los ocho poderes. El renglón superior indica el último regalo, sus unidades y su bando. Al cierre anuncia qué va a la revancha. La pausa contabiliza el regalo sin aplicar poder. Para aportar al juego, el alias debe tener equipo y la partida estar en marcha.
+4. **Ensayar ronda con este alias** lleva la simulación al resultado. **Descargar sesión JSON** permite comprobar el campo `power` de cada cierre acreditado y la ronda de destino. Volvé a preparar la escena para repetir la semilla. [Catálogo y reglas](../CAPY_WARS_MASTER.md#guerra-de-regalos)

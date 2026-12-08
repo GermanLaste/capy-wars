@@ -1,5 +1,9 @@
 # Procedencia de la primera ronda
 
-El escenario, personajes, accesorios, identidad y estilos son originales de este proyecto, generados localmente por código. El juego utiliza las tipografías disponibles en el sistema.
+Las locuciones de Radio Terma usan textos originales de `assets/radio/guion.json`. Los MP3 incluidos se generaron localmente con Piper. El paquete de Python y los modelos se instalan por separado en `data/voz`. La ficha de davefx (español de España) identifica el corpus como CC0. La ficha de ald (español de México), usado para la banda, identifica su corpus bajo The Unlicense. Los identificadores de revisión y SHA-256 están en el instalador. [Ficha davefx](https://huggingface.co/rhasspy/piper-voices/blob/v1.0.0/es/es_ES/davefx/medium/MODEL_CARD) · [Ficha ald](https://huggingface.co/rhasspy/piper-voices/blob/b145f2ac26522d6a2ccde0164b7b0e48b1e3199c/es/es_MX/ald/medium/MODEL_CARD) · [Motor Piper](https://github.com/OHF-Voice/piper1-gpl)
+
+El escenario, personajes, accesorios, identidad y estilos son originales de este proyecto, generados localmente por código. Los comandos de chat usan Silkscreen Regular, de The Silkscreen Project Authors, distribuida con su [licencia SIL Open Font License 1.1](../assets/fonts/silkscreen/OFL.txt). El resto de la interfaz utiliza tipografías del sistema.
 
 Las versiones exactas de los paquetes se registran en `package-lock.json`. Phaser, Fastify, @fastify/static, ws, Zod, Vite, Vitest, tsx y @napi-rs/canvas se distribuyen bajo MIT. TypeScript utiliza Apache-2.0. Las licencias y avisos completos de las dependencias y binarios de terceros acompañan los paquetes instalados. Conservar los avisos correspondientes al distribuir una compilación.
+
+La música de muelle e impacto de baja se sintetizan con la partitura y las envolventes originales de `scripts/componer-arcade.py`. Se distribuyen como Ogg Vorbis en `assets/arcade/`. Para regenerarlos se necesitan Python 3 y FFmpeg. Los emojis los dibuja el sistema del espectador.

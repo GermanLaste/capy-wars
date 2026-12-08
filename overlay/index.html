@@ -3,23 +3,25 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#153b39"><title>CAPY WARS · Estanque</title>
+  <link rel="license" href="../assets/fonts/silkscreen/OFL.txt" title="Licencia de Silkscreen">
   <link rel="icon" href="/capi-portrait.png">
 </head>
 <body><main id="field" aria-label="Arena de CAPY WARS">
   <div id="scene" aria-label="Estanque tropical con dos bases y un islote central"></div>
   <header class="hud">
-    <div class="mast"><h1>CAPY <b>WARS</b></h1><span id="round">RONDA 01</span></div>
+    <div class="mast"><h1>CAPY <b>WARS</b></h1><span id="lead-change" hidden></span><span id="round">RONDA 01</span></div>
     <div class="score">
-      <div class="team cap"><img src="/capi-portrait.png" alt=""><div><span>CAPIBARAS</span><small>PUNTOS</small><strong id="c-score">0</strong></div></div>
+      <div class="team cap"><img src="/capi-portrait.png" alt=""><div><span data-team-name="capi">Capibaras</span><small>PUNTOS</small><strong id="c-score">0</strong></div></div>
       <div class="time"><b id="timer">2:00</b><small id="phase">CONECTANDO</small></div>
-      <div class="team goose"><div><span>GANSOS</span><small>PUNTOS</small><strong id="g-score">0</strong></div><img src="/ganso-portrait.png" alt=""></div>
+      <div class="team goose"><div><span data-team-name="ganso">Gansos</span><small>PUNTOS</small><strong id="g-score">0</strong></div><img src="/ganso-portrait.png" alt=""></div>
     </div>
     <div id="tug" aria-hidden="true"><i></i></div>
   </header>
-  <aside id="gift-rail" aria-label="Regalos de la sesión"><small id="support-title">TRIBUNA</small><img id="support-crest" hidden alt=""><video id="support-video" muted playsinline aria-hidden="true" hidden></video><strong id="support-art" aria-hidden="true">🍊 🪶</strong><span id="support-detail" class="storm-name">APOYOS · 0 / 0</span><small id="combo"></small><ol id="donors"></ol></aside>
+  <aside id="chat-bursts" aria-label="Comandos recibidos"></aside>
+  <aside id="gift-rail" hidden aria-label="Regalo en pantalla"><img id="support-crest" alt=""><strong id="support-art" aria-hidden="true"></strong><span id="sparkles" aria-hidden="true"></span></aside>
   <aside id="host-rail" aria-label="Carpincho locutor"><div class="host-face"><img src="/locutor-portrait.png" alt="Carpincho con auriculares"><img class="jaw" src="/locutor-habla-portrait.png" alt=""></div>
-    <div class="host-name">RADIO TERMA</div><button id="audio-on" type="button">Activar voz</button>
-    <div id="bubble" hidden><b id="speaker"></b><span id="quote"></span></div></aside>
+    <div class="host-name">RADIO TERMA</div><button id="audio-on" type="button">Activar audio</button>
+    <div id="bubble" hidden><b id="speaker"></b><span id="quote"></span></div><span id="radio-caption" hidden></span></aside>
   <div id="objective"><strong id="objective-title">ISLOTE EN DISPUTA</strong><small id="control-time" hidden></small></div>
   <div id="boss-status" hidden>
     <img src="/croc.png" alt="">
@@ -32,12 +34,21 @@
     <img id="notice-icon" alt="" src="/orange-portrait.png">
     <div><small id="notice-kind"></small><strong id="notice-title"></strong></div>
   </div>
+  <div class="lower-hud"><section id="program-card" hidden aria-label="Formato en juego">
+    <small id="program-kicker"></small><strong id="program-title"></strong>
+    <div id="boat-tracks" hidden><div><span id="runner-capi"></span><i><img id="boat-cap" alt="" src="/capi-portrait.png"><b id="boat-ghost" hidden>◇</b></i></div>
+    <div><span id="runner-ganso"></span><i><img id="boat-goose" alt="" src="/ganso-portrait.png"></i></div></div>
+    <figure id="program-image" hidden><img id="cover-photo" hidden alt="La cancha al cierre de la ronda">
+    <canvas id="replay-field" width="180" height="66" hidden aria-label="Posiciones de la jugada"></canvas><figcaption id="cover-effect" hidden></figcaption></figure>
+    <span id="program-detail"></span><b id="program-command"></b>
+  </section>
   <footer>
+    <aside id="gift-menu" hidden aria-label="Regalos del simulador"></aside>
     <div class="join-title"><span></span>Elegí tu equipo<span></span></div>
-    <div class="commands"><div class="command cap"><img src="/capi-portrait.png" alt=""><b>!capi</b></div>
-    <div class="command goose"><b>!ganso</b><img src="/ganso-portrait.png" alt=""></div></div>
+    <div class="commands"><div class="command cap"><img src="/capi-portrait.png" alt=""><b data-team-command="capi">!capi</b></div>
+    <div class="command goose"><b data-team-command="ganso">!ganso</b><img src="/ganso-portrait.png" alt=""></div></div>
     <div id="order-stock"></div><div id="rematch" hidden></div>
     <div class="meta"><span id="mode">MODO PRUEBA</span><span id="event-timer">LLUVIA EN 0:40</span><span><img src="/orange-portrait.png" alt=""><span id="fruit">Naranjas · 0 / 0 · desempate</span></span></div>
-  </footer>
+  </footer></div>
   <script type="module" src="/src/overlay/main.ts"></script>
 </main></body></html>

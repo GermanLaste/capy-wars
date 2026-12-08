@@ -1,12 +1,13 @@
 # CAPY WARS — La guerra del estanque
 
-**Documento maestro de diseño, desarrollo y pruebas · v2.0 · 7 de diciembre de 2026**
+**Documento maestro de diseño, desarrollo y pruebas · v2.1 · 8 de diciembre de 2026**
 
 CAPY WARS es un juego vertical para TikTok LIVE. El chat elige Capibaras o Gansos y juega una guerra caricaturesca por una terma con forma de naranja. Los bandos disputan territorio, votan mejoras y compiten por el cocodrilo. La meta comercial es maximizar el ingreso neto sostenible por hora humana a partir de Regalos voluntarios, con una experiencia que siga generando revancha aunque nadie regale.
 
-**Estado de la implementación.** Este documento define el diseño nuevo. [La nota de estado](docs/ESTADO.md) describe qué se verificó en la versión jugable. La v0.6.0 incorpora el bloque B local y el Gajo a la deriva de C. La secuencia de ensayo es lluvia, cocodrilo y gajo. El panel activa el catálogo sintético por bando y exporta la sesión. Roblox aporta referencias de diseño. El proyecto se mantiene en el stack local y la emisión prevista es TikTok LIVE.
+**Estado de la implementación.** Este documento define el diseño nuevo. [La nota de estado](docs/ESTADO.md) describe qué se verificó en la versión jugable. La v0.7.0 incorpora Guerra de regalos, el laboratorio de seis formatos, el regreso automático de personajes y la mezcla de Radio Terma. La cabina de ensayo tiene su propio modo 5/5 con poderes por bando. La secuencia de ensayo es lluvia, cocodrilo y gajo. El panel activa el catálogo sintético por bando y exporta la sesión. Roblox aporta referencias de diseño. El proyecto se mantiene en el stack local y la emisión prevista es TikTok LIVE.
 
 - [1. Diseño del juego](#1-diseño-del-juego) · Rondas, equipos, eventos, mejoras y puesta en pantalla.
+  - [Guerra de regalos](#guerra-de-regalos) · Ocho poderes y reglas de la revancha.
 - [2. Especificación técnica](#2-especificación-técnica) · Fuentes, regalos, persistencia y operación.
 - [3. Pipeline automático de assets](#3-pipeline-automático-de-assets) · Recursos originales y validación.
 - [4. MVP por fases y criterios de aceptación](#4-mvp-por-fases-y-criterios-de-aceptación) · Implementación y pruebas.
@@ -17,9 +18,32 @@ CAPY WARS es un juego vertical para TikTok LIVE. El chat elige Capibaras o Ganso
 
 ## 1. Diseño del juego
 
+La presentación comparte un archivo de tema para los nombres, comandos de registro, retratos, mapa, colores y prefijos de sprites. La simulación mantiene dos claves internas para conservar el historial cuando cambie la temática. La vista de emisión manual toma los comandos que carga el anfitrión y oculta los apoyos de prueba. [Operación y piloto arcade](docs/GUIA_RAPIDA.md#operar-la-tribuna-arcade)
+
+### Guerra de regalos
+
+La cabina de ensayo ofrece un 5 contra 5 con poderes por equipo y cero votos automáticos. En esta modalidad cada unidad confirmada tiene la siguiente regla fija. La guía destaca un emoji cada cinco segundos y el recibo indica el bando y la cantidad de la última racha. La actividad reciente del chat se agrupa por comando durante la partida.
+
+| Regalo | Consecuencia para la ronda |
+|---|---|
+| 🌹 Rosa | Los rivales se mueven al 50 % durante 4 s. |
+| 🌊 Ola | Los aliados se mueven al 150 % durante 4 s. |
+| 🚩 Bandera | El equipo gana 2 puntos. |
+| 🎺 Desfile | Entrega 3 naranjas, válidas para órdenes y desempate. |
+| ☄️ Meteorito | Inflige 3 de daño al enemigo vivo más próximo al objetivo. Al caer, el combo continúa sobre el siguiente. |
+| ✨ Luciérnagas | Cada aliado en pie recupera hasta 2 PV, con el límite de su rol. |
+| 🎉 Confeti | El equipo gana 1 punto y entrega 1 naranja. |
+| 🥁 Tambor | Los ataques de aliados causan el doble de daño durante 4 s. |
+
+Las rachas suman tiempo de efecto hasta el fin de la disputa. En preparación, los temporizadores arrancan con el combate. Durante el resultado los regalos se acumulan por tipo y equipo para la revancha. Puntos, fruta y poderes se reinician por ronda. La XP conserva la regla de participación. El registro distingue las unidades contabilizadas de las que acreditaron poder. La escena usa los identificadores sintéticos del proyecto. La modalidad de reconocimiento y el experimento de Guardia conservan sus criterios propios. [Operar Guerra de regalos](docs/GUIA_RAPIDA.md#guerra-de-regalos)
+
 ### La ronda y los bandos
 
-El gancho del directo es «Elegí bando. Tomá la terma». El primer comando válido `!capi` o `!ganso` fija la facción de la identidad para toda la ronda. Repetir el comando confirma el estado, con límite de avisos. El cambio de facción se abre en la siguiente preparación y cada persona se vuelve a anotar. Una entrada durante la disputa despliega al personaje de inmediato. En la celebración una elección explícita reserva la entrada a la ronda siguiente. El alias saneado, el escudo y la animación de entrada permiten reconocer al personaje. Un regalo nunca elige bando por su autor.
+El gancho del directo es «Elegí bando. Tomá la terma». El primer comando válido `!capi` o `!ganso` fija la facción de la identidad para toda la ronda. Una entrada durante la disputa despliega al personaje de inmediato. Durante la misma sesión, los personajes vuelven automáticamente en la preparación con su bando, rol y rango ganado. La primera elección explícita durante la celebración reserva equipo para la próxima ronda y tiene prioridad sobre el regreso automático. Las 50 identidades de la herramienta de carga se convocan por ronda. El alias saneado, el escudo y la animación de entrada permiten reconocer al personaje. Un regalo nunca elige bando por su autor.
+
+Una baja en disputa deja una breve salpicadura roja pixelada en la posición del impacto. El control de efectos del operador y la preferencia de movimiento reducido permiten ocultarla. La tribuna del simulador presenta ocho emojis: 🌹, 🌊, 🚩, 🎺, ☄️, ✨, 🎉 y 🥁. Cada regalo activa un festejo acotado por bando. La arena señala el emoji al confirmarse el efecto y anuncia su significado a tecnologías de asistencia. El panel conserva el detalle de unidades. Las bajas tienen diez gotas y un impacto sonoro. Música, relato e impactos cuentan con controles independientes. Una entrega anima el retrato del equipo y un cambio de líder señala al bando que remontó.
+
+El festejo sucede también en el mapa. La rosa desata lluvia con rayos localizados y el meteorito dibuja su trayectoria, impacto y cráter. La ola cruza el agua, los banderines señalan la última jugada, el desfile recorre la orilla en lanchas, las luciérnagas rodean la terma, el confeti parte de las dos orillas y los tambores producen ondas. Cada escena dura la ventana del regalo confirmado y usa una composición fija con movimiento reducido. El marcador, la salud y la XP siguen las reglas de la ronda. Una leyenda visible recorre el catálogo y da prioridad al emoji que acaba de entrar.
 
 | Fase | Duración inicial | Qué ocurre |
 |---|---:|---|
@@ -27,7 +51,7 @@ El gancho del directo es «Elegí bando. Tomá la terma». El primer comando vá
 | Disputar | 100 s | Captura, naranjas, evento y órdenes de equipo. |
 | Celebrar | 10 s | Ganador o empate, jugada verificable, XP y llamada a revancha. |
 
-- **Marcador.** Cada segundo de disputa, la facción con mayor presión efectiva en el objetivo activo gana 1 punto. La presión es el número de unidades vivas dentro del área limitado a seis por bando. Una presión igual congela el puntaje de ese instante. Los combatientes que superan el límite siguen luchando y recogiendo fruta. Las naranjas entregadas resuelven el primer desempate. Si persiste, hay empate. El máximo es 100 puntos combinados y el HUD distingue líder de ronda y control actual.
+- **Marcador.** Cada segundo de disputa, la facción con mayor presión efectiva en el objetivo activo gana 1 punto. La presión es el número de unidades vivas dentro del área limitado a seis por bando. Una presión igual congela el puntaje de ese instante. Los combatientes que superan el límite siguen luchando y recogiendo fruta. Las naranjas entregadas resuelven el primer desempate. Si persiste, hay empate. La captura aporta hasta 100 puntos combinados y el HUD distingue líder de ronda y control actual.
 - **Población.** Una unidad humana por identidad y hasta dos NPC identificados por bando. Los NPC pueden sostener la pelea y capturar. También pueden entregar fruta y recibir mejoras por las mismas reglas de unidad. Quedan fuera de votos, respuestas al cocodrilo y métricas humanas. El cierre etiqueta como exhibición toda ronda en la que algún bando haya tenido menos de 15 segundos acumulados con al menos una persona inscrita. La ronda y la XP se liquidan igual. La exhibición queda fuera de una futura Copa.
 - **Economía.** Cada tres naranjas válidas, la base gana una orden disponible. El depósito guarda una orden. Los nuevos lotes que se completan con el depósito lleno se registran como excedente y conservan su valor para el desempate. En cada ventana, cada identidad vota una vez con `!guardia`, `!atajo` o `!impulso`. Gana la opción con más votos, con empate según el orden fijo Guardia → Atajo → Impulso. Si no hay votos, queda la orden en el depósito. Cada bando paga sus mejoras con su propia fruta.
 - **Ventanas.** Voto del segundo 20 inclusive al 26 exclusivo y de 72 inclusive a 78 exclusivo, según el reloj de disputa. La orden se consume solo si se resuelve con al menos un voto y hay orden al cierre. Votar antes de llenar el depósito vale si se completa a tiempo. Avisar apertura y publicar el resultado una sola vez. El evento vive entre ambas ventanas. La duración de cualquier efecto queda limitada por su fuente y por el cierre de ronda.
@@ -68,6 +92,8 @@ Cada ronda tiene un evento, anunciado desde la preparación y resaltado 3 s ante
 **Entre rondas.** El MVP muestra la revancha y su próximo evento. Después de validar el juego, probar una **Copa del Estanque** de cinco rondas competitivas con un punto por victoria, cero por derrota y medio por empate. Una exhibición se muestra fuera de Copa. Gana el mayor total y si empatan se comparte el título de esa Copa. El trofeo es editorial y no agrega poder ni otorga premios canjeables. El piloto base puede funcionar sin Copa.
 
 ### Pantalla, dirección artística y sonido
+
+**Laboratorio local de formatos.** En el panel de ensayo se puede preparar una ronda reproducible. Al cierre de la segunda votación se conserva una alternativa elegible para un solo bando, con los mismos ticks e intervenciones posteriores. La repetición compara el resultado oficial con el alternativo. La última lancha da tres puestos rotativos por bando, ocho segundos de voto gratis de ruta y un relevo por titular en su tramo. Su marca y trayectoria se comparan en el mismo circuito en sesiones posteriores. Un desafío compromete al bando a cinco segundos continuos de control o dos entregas en ocho segundos. La cabina alterna dos lecturas de la jugada y permite elegir entre dos titulares verificables de la ronda con un voto por identidad. Estos formatos se ensayan por separado del marcador y de la XP. Las voces editoriales se reproducen desde archivos locales. Los comentarios aprobados pueden sintetizarse en la PC del host. [Encargo de implementación y protocolo de ensayo](docs/PROMPT_CABINA_Y_COMPETENCIA.md)
 
 - **Cancha e identidad.** Capis naranjas con insignia de fruta y Gansos azules con insignia de pluma. Terma de piedra con forma de media naranja, gradas en los gajos y trampolín torcido. La cámara fija muestra a los dos rivales, el objetivo y por dónde llegan las unidades. Las bases quedan en los extremos. La hinchada de ambientación reacciona sin contar como unidad.
 - **Jerarquía vertical.** Lienzo lógico 1080 × 1920. Arriba, marcador, reloj y retratos. En el centro, acción, aro del objetivo y barras de salud junto a unidades heridas o destacadas. Abajo, comando activo y aviso contextual. Usar escudo, texto y forma junto al color. En el cocodrilo se muestran los dos medidores de salpicones y el tiempo restante cerca del agua. En Gajo a la deriva, una flecha anticipa la posición del único objetivo.
@@ -153,6 +179,8 @@ Para los incrementos competitivos, reutilizá las seis siluetas, el cocodrilo y 
 
 ### Lista de aceptación local
 
+- En Guerra de regalos, repetir el 5/5 con la misma semilla y cinco banderas confirmadas. Exigir diez puntos adicionales y una sola acreditación al repetir el cierre. Revisar el carrusel de ocho poderes y el contador de cuatro mensajes en móvil.
+
 - Ejecutar desde instalación por lockfile `npm test`, `npm run build`, `npm run assets:check`, `npm run doctor` y `npm run test:visual` si hay navegador compatible. Repetir el juego ya instalado sin conexión a internet. Probar fuentes deshabilitadas, espera, pausa, reanudación y arranque en ensayo.
 - Ronda: ingreso duplicado, reelección y cambio de facción, entrada tardía, 15 s para XP, desempate de fruta, saturación de presión y exhibición. Para cada evento, comprobar alerta, inicio, cierre, empate y lógica de la ronda siguiente. `!salpicar` queda limitado a identidad elegible y ventana de evento. Los replays con el mismo reloj, semilla y entradas producen el mismo resultado.
 - Mejoras: votos duplicados, stock insuficiente, falta de unidades elegibles, expiración, cambio de ronda y regreso desde pausa. En replays espejados, permutar equipos permuta destino y resultado. Validar las metas de balance de la sección 1 y registrar qué valor falló si hace falta recalibrar.
@@ -198,7 +226,7 @@ Seis sesiones de 45–60 minutos en dos semanas. Sesiones 1–2 establecen líne
 | Indicador | Definición |
 |---|---|
 | Activación | Primer ingreso real aceptado ÷ espectadores únicos del LIVE, si TikTok da el dato. Si falta, reportar ingresos entre autores observables del chat con su denominador explícito. |
-| Revancha | Personas que vuelven a elegir equipo en la ronda siguiente ÷ personas que jugaron la anterior y tuvieron una ronda siguiente disponible. No contar el cierre de emisión como abandono. |
+| Revancha | Personas que vuelven a elegir equipo explícitamente para la ronda siguiente ÷ personas que jugaron la anterior y tuvieron una ronda siguiente disponible. El regreso automático del personaje queda fuera del numerador. No contar el cierre de emisión como abandono. |
 | Retorno entre sesiones | Participantes de la primera sesión que vuelven a jugar en la siguiente comparable ÷ participantes de la primera. Reportar D1 solo si hubo LIVE al día siguiente. |
 | Balance y experiencia | Remontadas reales, empates, diferencia final, tasa de victoria por tamaño relativo, órdenes y participación en el evento. Observar si regalar altera el juego o su percepción y medir el abandono cuando aparece la guía. |
 | Regalos | Aportantes únicos ÷ espectadores únicos si existen, número de liquidaciones y unidades por familia y bando, concentración del principal aportante y tasa de apoyos sin atribución. Separar los datos que no se puedan observar. |

@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, readdirSync, writeFileSync } from 'node:fs'
+import fs, { appendFileSync, mkdtempSync, rmSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { publicSnapshot } from '../src/server/presentation'
 import { Studio } from '../src/server/studio'
 import { Support } from '../src/server/support'
 import { Round } from '../src/game/round'
 import { studioAction } from '../src/contracts/studio'
 import { center } from '../src/contracts/arena'
-import type { GiftInput } from '../src/contracts/support'
+import { designs, gifts, type GiftInput } from '../src/contracts/support'
 import config from '../config/game.json'
 
 let dir:string, t:number, ledger:Support
@@ -18,6 +18,37 @@ const event=(patch:Partial<GiftInput>={}):GiftInput=>({alias:'Luna',eventId:rand
 beforeEach(()=>{dir=mkdtempSync(join(tmpdir(),'capy-tribuna-'));t=40000;ledger=new Support(dir,'sesion',571,()=>t)})
 afterEach(()=>{ledger.close();rmSync(dir,{recursive:true,force:true})})
 describe('Liquidación sintética',()=>{
+  it('festeja el cierre reciente de un combo largo en la guerra de regalos',()=>{
+    const powered={...ctx,powered:true}, streak=randomUUID(), apply=vi.fn()
+    ledger.gift(event({streak,design:'wave',stage:'partial'}),powered,apply)
+    t+=12000
+    ledger.gift(event({streak,design:'wave',count:2}),powered,apply)
+    expect(ledger.snapshot().cue?.design).toBe('wave')
+    expect(apply.mock.calls).toEqual([['wave','ganso',2]])
+  })
+  it('concilia un poder por racha aunque sus parciales sean largos y los efectos estén apagados',()=>{
+    const apply=vi.fn(), powered={...ctx,powered:true,effects:false}
+    const streak=randomUUID(), final=event({design:'flag',count:5,streak})
+    ledger.gift(event({streak,design:'flag',stage:'partial'}),powered,apply)
+    t+=9500
+    ledger.gift(final,powered,apply)
+    ledger.gift(final,powered,apply);ledger.gift({...final,eventId:randomUUID()},powered,apply)
+    ledger.gift(event(),{...powered,side:'neutral'},apply)
+    ledger.gift(event(),{...powered,paused:true},apply)
+    ledger.gift(event({occurredAt:t-10000}),powered,apply)
+    ledger.gift(event(),ctx,apply)
+    expect(apply.mock.calls).toEqual([['flag','ganso',5]])
+    expect(ledger.export().history.filter(entry=>'power' in entry)).toHaveLength(1)
+  })
+  it.each(designs)('enruta %s por ID, respeta su duración y deduplica el cierre',design=>{
+    const item=gifts[design], gift=event({giftId:item.id})
+    ledger.gift(gift,{...ctx,closing:true,afterPlay:true})
+    expect(ledger.snapshot().cue).toEqual({design,side:'ganso',start:t,end:t+item.seconds*1000})
+    ledger.gift(gift,ctx)
+    expect(ledger.snapshot().totals.ganso).toBe(1)
+    t+=item.seconds*1000
+    expect(ledger.snapshot().cue).toBeNull()
+  })
   it('retiene el mayor parcial, cierra una vez y conserva bando tras reiniciar',()=>{
     const streak=randomUUID(),participant=randomUUID()
     ledger.gift(event({streak,participant,stage:'partial',count:7}),ctx)
@@ -71,15 +102,14 @@ describe('Liquidación sintética',()=>{
     expect(ledger.snapshot().cue).toBeNull()
     expect(ledger.snapshot().totals.ganso).toBe(1)
   })
-  it('permite reintentar el mismo cierre si falla el reemplazo de la copia',()=>{
+  it('permite reintentar el mismo cierre si falla la sincronización en disco',()=>{
     ledger.gift(event(),ctx)
-    const file=readdirSync(dir).find(name=>name.endsWith('.json'))!
-    const obstacle=join(dir,file+'.bak.tmp')
-    mkdirSync(obstacle)
     const gift=event({count:4})
-    expect(()=>ledger.gift(gift,ctx)).toThrow()
+    const sync=vi.spyOn(fs,'fsyncSync').mockImplementationOnce(()=>{throw Error('Disco lleno')})
+    try{expect(()=>ledger.gift(gift,ctx)).toThrow('Disco lleno')}finally{sync.mockRestore()}
     expect(ledger.snapshot().totals.ganso).toBe(1)
-    rmSync(obstacle,{recursive:true})
+    ledger.close();ledger=new Support(dir,'sesion',571,()=>t)
+    expect(ledger.export().events[gift.eventId]).toBeUndefined()
     ledger.gift(gift,ctx);ledger.gift(gift,ctx)
     expect(ledger.snapshot().totals.ganso).toBe(5)
     expect(ledger.export().duplicates).toBe(1)
@@ -87,6 +117,7 @@ describe('Liquidación sintética',()=>{
   it('recupera comandos previos y posteriores al checkpoint exactamente una vez',()=>{
     ledger.record({tick:1,action:'join'})
     ledger.gift(event(),ctx)
+    ledger.finish('primera/1',{round:1})
     ledger.record({tick:2,action:'vote'})
     ledger.close()
     const log=readdirSync(dir).find(name=>name.endsWith('.commands.jsonl'))!
@@ -95,6 +126,24 @@ describe('Liquidación sintética',()=>{
     expect(ledger.export().history.filter(e=>'action' in e)).toEqual([{tick:1,action:'join'},{tick:2,action:'vote'}])
     ledger.record({tick:3,action:'cheer'})
     expect(ledger.export().history).toHaveLength(4)
+  })
+  it('agrega solo el regalo nuevo con un historial extenso y recupera el orden',()=>{
+    const log=join(dir,readdirSync(dir).find(name=>name.endsWith('.commands.jsonl'))!)
+    const checkpoint=join(dir,readdirSync(dir).find(name=>name.endsWith('.json'))!)
+    const initial=readFileSync(checkpoint)
+    for(let i=0;i<1000;i++)ledger.record({tick:i,action:'cheer'})
+    const before=statSync(log).size
+    const gift=event({count:4})
+    ledger.gift(gift,ctx);ledger.record({tick:1000,action:'vote'})
+    expect(statSync(log).size-before).toBeLessThan(4096)
+    expect(readFileSync(checkpoint)).toEqual(initial)
+    expect(readFileSync(checkpoint+'.bak')).toEqual(initial)
+    const original=ledger.export()
+    ledger.close()
+    appendFileSync(log,'{"type":"support.change","change":')
+    ledger=new Support(dir,'sesion',571,()=>t)
+    expect(ledger.export()).toEqual(original)
+    expect(ledger.snapshot().cue).toBeNull()
   })
   it('recupera la liquidación y la deduplicación de la copia válida',()=>{
     const gift=event({count:3})

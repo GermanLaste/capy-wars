@@ -46,6 +46,38 @@ describe('Ronda del estanque',()=>{
     expect(r.join('Sol','capi').status).toBe('paused')
     r.paused=false;advance(r,11);expect(r.phase).toBe('disputar')
   })
+  it('recupera personajes por identidad y aplica las reservas una sola vez',()=>{
+    const r = new Round(()=>30)
+    r.join('Sol','capi','persona-a')
+    r.join('Sol','capi','persona-b')
+    r.join('Mar','ganso','persona-c')
+    const original = r.actors.get('persona-b')!
+    advance(r,config.preparation+config.battle)
+    r.join('Sol','ganso','persona-a')
+    r.join('Río','capi','persona-d')
+    advance(r,config.celebration)
+    expect(r.pending.size).toBe(0)
+    expect(r.actors.size).toBe(6)
+    expect(r.actors.get('persona-a')).toMatchObject({team:'ganso',y:spawnY.ganso})
+    expect(r.actors.get('persona-b')).toMatchObject({alias:'Sol',role:original.role,rank:'Guerrero',team:'capi',
+      y:spawnY.capi,carrying:false,downUntil:0,born:r.time})
+    expect(r.actors.get('persona-d')?.team).toBe('capi')
+    enterCrocRound(r)
+    expect(r.actors.size).toBe(6)
+    expect(r.actors.get('persona-a')?.team).toBe('ganso')
+  })
+  it('ubica la salpicadura en el impacto y la retira antes de reaparecer',()=>{
+    const r = new Round()
+    advance(r,config.preparation)
+    for(const actor of r.actors.values()){
+      actor.x=center.x;actor.y=center.y;actor.marchAt=Infinity;actor.health=1
+    }
+    advance(r,2)
+    expect(r.snapshot().knockouts).toEqual(Array.from({length:2},()=>({x:center.x,y:center.y,at:r.time})))
+    expect(r.snapshot().units.every(u=>u.y===spawnY[u.team] && u.downUntil>r.time)).toBe(true)
+    advance(r,1)
+    expect(r.snapshot().knockouts).toBeUndefined()
+  })
   it('muestra puntos y suma solo el tiempo continuo de control',()=>{
     const r=new Round()
     r.join('Sol','capi')

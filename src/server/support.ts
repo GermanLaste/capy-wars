@@ -1,25 +1,30 @@
 import { createHash } from 'node:crypto'
-import { appendFileSync, closeSync, copyFileSync, fsyncSync, mkdirSync, openSync, truncateSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs'
+import fs, { closeSync, copyFileSync, fsyncSync, mkdirSync, openSync, truncateSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import lockfile from 'proper-lockfile'
-import { catalog } from '../contracts/support'
+import { catalog, designs, gifts } from '../contracts/support'
 import type { Design, GiftInput, Side, SupportCue, SupportView } from '../contracts/support'
 import { localIdentity } from '../contracts/progress'
 
-type Context={run:string,round:number,side:Side,paused:boolean,effects:boolean,afterPlay:boolean,closing:boolean,paired:boolean}
+type Context={run:string,round:number,side:Side,paused:boolean,effects:boolean,afterPlay:boolean,closing:boolean,paired:boolean,powered?:boolean}
 type Row={identity:string,alias:string,side:Side,run:string,round:number,design:Design,first:number,received:number,
   partial:number,count:number,closed:boolean,status:'partial'|'waiting'|'shown'|'grouped'|'expired'|'muted'|'neutral',shownAt?:number}
 type Journal={version:1,source:'simulator',session:string,seed:number,events:Record<string,number>,streaks:Record<string,Row>,
   commandOffset?:number,duplicates:number,rejected:number,lastMain:number,history:object[],rounds:Record<string,object>}
+type LedgerChange={
+  event?: {type:'gift',eventId:string,receivedAt:number} & Record<string,unknown>,
+  streaks?:Record<string,Row>, duplicate?:true, rejected?:true, lastMain?:number
+}
 const empty=(session:string,seed:number):Journal=>({version:1,source:'simulator',session,seed,events:{},streaks:{},duplicates:0,rejected:0,lastMain:0,history:[],rounds:{}})
 export const identity=(alias:string,participant?:string)=>participant?'participant:'+participant:localIdentity(alias)
 const digest=(id:string)=>createHash('sha256').update(id).digest('hex').slice(0,32)
-const duration:Record<Design,number>={storm:2000,wave:3000,flag:4000,parade:5000}
 
 export class Support {
   private data:Journal
   private file:string
+  private log:string
   private commands:number
+  private logBlocked=false
   private cue:SupportCue|null=null
   private cueRound=''
   private retryAt=0
@@ -31,14 +36,17 @@ export class Support {
   constructor(root:string,session:string,seed:number,private now=Date.now){
     mkdirSync(root,{recursive:true})
     this.file=join(root,digest(session)+'.json')
+    this.log=this.file+'.commands.jsonl'
     this.release=lockfile.lockSync(this.file,{realpath:false})
+    let fd:number|undefined
     try {
       this.data=this.restore(session,seed)
-      const log=this.file+'.commands.jsonl'
-      this.recoverCommands(log)
-      this.commands=openSync(log,'a')
+      this.recoverCommands(this.log)
+      fd=openSync(this.log,'a')
+      this.commands=fd
+      if(!existsSync(this.file))this.checkpoint(this.data)
       this.refresh()
-    } catch(error){this.release();throw error}
+    } catch(error){if(fd!==undefined)closeSync(fd);this.release();throw error}
   }
   close(){
     try{fsyncSync(this.commands)}finally{closeSync(this.commands);this.release()}
@@ -49,7 +57,10 @@ export class Support {
     const saved=this.data.commandOffset??0
     if(saved>end)throw Error('El historial de comandos está incompleto.')
     for(const line of bytes.subarray(saved,end).toString('utf8').split('\n')){
-      if(line)this.data.history.push(JSON.parse(line))
+      if(!line)continue
+      const entry=JSON.parse(line)
+      if(entry.type==='support.change')this.apply(entry.change)
+      else this.data.history.push(entry)
     }
     if(end<bytes.length)truncateSync(path,end)
     this.data.commandOffset=end
@@ -69,7 +80,7 @@ export class Support {
     if(existsSync(this.file)||existsSync(this.file+'.bak'))throw Error('No hay una copia válida de la sesión.')
     return empty(session,seed)
   }
-  private commit(next:Journal){
+  private checkpoint(next:Journal){
     const tmp=this.file+'.tmp'
     try {
       fsyncSync(this.commands)
@@ -83,6 +94,37 @@ export class Support {
       this.warning='No se pudo guardar el registro de la tribuna. Revisá el almacenamiento y reintentá.'
       throw error
     }
+  }
+  private apply(change:LedgerChange){
+    if(change.event){
+      this.data.events[change.event.eventId]=change.event.receivedAt
+      this.data.history.push(change.event)
+    }
+    if(change.streaks)Object.assign(this.data.streaks,change.streaks)
+    if(change.duplicate)this.data.duplicates++
+    if(change.rejected)this.data.rejected++
+    if(change.lastMain!==undefined)this.data.lastMain=change.lastMain
+  }
+  private append(entry:object,durable:boolean){
+    if(this.logBlocked)throw Error(this.warning)
+    const offset=this.data.commandOffset??0
+    const line=JSON.stringify(entry)+'\n'
+    try{
+      fs.appendFileSync(this.commands,line)
+      if(durable)fs.fsyncSync(this.commands)
+    }catch(error){
+      this.warning='No se pudo guardar el registro de la tribuna. Revisá el almacenamiento y reintentá.'
+      // Windows append-only handles cannot truncate. Reopen the locked log by path.
+      try{truncateSync(this.log,offset);fs.fsyncSync(this.commands)}
+      catch{this.logBlocked=true;this.warning='Revisá el almacenamiento y reiniciá para recuperar el registro de la tribuna.'}
+      throw error
+    }
+    this.data.commandOffset=offset+Buffer.byteLength(line)
+  }
+  private commit(change:LedgerChange){
+    this.append({type:'support.change',change},true)
+    this.apply(change)
+    this.warning=''
   }
   private refresh(){
     const rows=Object.values(this.data.streaks)
@@ -104,63 +146,74 @@ export class Support {
       supporters:this.view.donors.length,rounds:Object.keys(this.data.rounds).length,
       diagnostics:{...diagnostics,duplicates:this.data.duplicates,rejected:this.data.rejected}}}
   }
-  reject(){this.commit({...this.data,rejected:this.data.rejected+1})}
+  reject(){this.commit({rejected:true})}
   donors(){return this.view.donors}
-  snapshot():SupportView{return {...this.view,session:this.data.session,partial:this.now()<this.partialUntil?this.view.partial:0,
+  snapshot():SupportView{return {...this.view,available:designs,session:this.data.session,partial:this.now()<this.partialUntil?this.view.partial:0,
     donors:this.view.donors.slice(0,3),cue:this.cue && this.now()<this.cue.end?this.cue:null}}
   record(entry:object){
-    // One append per input. Checkpoint the offset together with gifts and results.
-    const line=JSON.stringify(entry)+'\n'
-    appendFileSync(this.commands,line)
+    this.append(entry,false)
     this.data.history.push(entry)
-    this.data.commandOffset=(this.data.commandOffset??0)+Buffer.byteLength(line)
   }
-  finish(key:string,result:object){if(this.data.rounds[key])return;const next=structuredClone(this.data);next.rounds[key]=result;this.commit(next)}
-  gift(input:GiftInput,ctx:Context){
+  finish(key:string,result:object){
+    if(this.logBlocked)throw Error(this.warning)
+    if(!this.data.rounds[key])this.checkpoint({...this.data,rounds:{...this.data.rounds,[key]:result}})
+  }
+  gift(input:GiftInput,ctx:Context,applyPower?:(design:Design,team:Exclude<Side,'neutral'>,count:number)=>void){
     const t=this.now(), id=digest(identity(input.alias,input.participant)), key=id+'/'+(input.streak??input.eventId)
-    const giftId=input.giftId??'sim-rosa', known=Object.hasOwn(catalog,giftId)
-    const design=input.design??(known?catalog[giftId]:'storm'),side=known?ctx.side:'neutral'
-    const next=structuredClone(this.data)
-    const seen=next.events[input.eventId]!==undefined
-    if(!seen)next.history.push({type:'gift',run:ctx.run,round:ctx.round,source:'simulator',eventId:input.eventId,
+    const giftId=input.giftId??gifts[input.design??'storm'].id, known=Object.hasOwn(catalog,giftId)
+    const design=known?catalog[giftId]:'storm'
+    const side=known?ctx.side:'neutral'
+    const seen=this.data.events[input.eventId]!==undefined
+    const change:LedgerChange={}
+    if(!seen)change.event={type:'gift',run:ctx.run,round:ctx.round,source:'simulator',eventId:input.eventId,
       participantKey:id,streakId:input.streak??input.eventId,giftId,design,count:input.count,
-      stage:input.stage??'final',occurredAt:input.occurredAt??t,receivedAt:t,side})
-    if(!seen)next.events[input.eventId]=t
-    let row=next.streaks[key]
-    if(seen || row?.closed){next.duplicates++;this.commit(next);return 'Evento repetido. Total conservado.'}
-    row??={identity:id,alias:input.alias,side,run:ctx.run,round:ctx.round,design,
+      stage:input.stage??'final',occurredAt:input.occurredAt??t,receivedAt:t,side}
+    const existing=this.data.streaks[key]
+    if(seen || existing?.closed){this.commit({...change,duplicate:true});return 'Evento repetido. Total conservado.'}
+    const row:Row=existing?{...existing}:{identity:id,alias:input.alias,side,run:ctx.run,round:ctx.round,design,
       first:input.occurredAt??t,received:t,partial:0,count:0,closed:false,status:'partial'}
-    next.streaks[key]=row
     row.received=t;row.partial=Math.max(row.partial,input.count)
+    const current=row.run===ctx.run && row.round===ctx.round
+    const age=t-(input.occurredAt??t)
+    const fresh=current && age>=-1000 && age<8000 && row.first<=t+1000
     if(input.stage!=='partial'){
       row.closed=true;row.count=input.count
       row.status=ctx.paused||!ctx.effects?'muted':row.side==='neutral'?'neutral':'waiting'
-      if(t-row.first>=8000 || row.first>t+1000 || t-(input.occurredAt??t)>=8000 || (input.occurredAt??t)>t+1000 || row.run!==ctx.run || row.round!==ctx.round)row.status='expired'
+      if(!fresh || (!ctx.powered && t-row.first>=8000))row.status='expired'
     }
-    this.commit(next);this.refresh();this.advance(ctx)
+    const team=row.side
+    const grant=ctx.powered && applyPower && known && row.closed && team!=='neutral' && !ctx.paused && fresh
+    if(grant && change.event)change.event.power={design:row.design,team,count:row.count,targetRound:ctx.round+(ctx.closing?1:0)}
+    this.commit({...change,streaks:{[key]:row}})
+    if(grant)applyPower(row.design,team,row.count)
+    this.refresh();this.advance(ctx)
+    if(ctx.powered && row.closed)return grant
+      ? gifts[row.design].emoji+' ×'+row.count+' · '+team+(ctx.closing?' · reservado para la revancha':' · poder aplicado')
+      : 'Contabilizado sin poder · '+(ctx.paused?'partida en pausa':team==='neutral'?'sin equipo':'fuera de ventana')
     return row.closed?'Apoyo registrado · '+row.count+' · '+row.side:'Combo pendiente ×'+row.partial
   }
   advance(ctx:Context){
     const current=ctx.run+'/'+ctx.round
     if(ctx.paused || !ctx.effects || this.cueRound!==current)this.cue=null
     if(!this.waiting || this.now()<this.retryAt)return
-    const t=this.now(), next=structuredClone(this.data)
-    let changed=false, cue=this.cue
-    for(const r of Object.values(next.streaks)){
-      if(r.status!=='waiting')continue
-      if(t-r.first>=8000 || r.round!==ctx.round || r.run!==ctx.run)r.status='expired'
+    const t=this.now(), streaks:Record<string,Row>={}
+    let lastMain=this.data.lastMain, cue=this.cue, stillWaiting=false
+    for(const [key,row] of Object.entries(this.data.streaks)){
+      if(row.status!=='waiting')continue
+      const r={...row}
+      if(t-(ctx.powered?r.received:r.first)>=8000 || r.round!==ctx.round || r.run!==ctx.run)r.status='expired'
       else if(ctx.paused || !ctx.effects)r.status='muted'
-      else if((r.design==='flag' && !ctx.afterPlay) || (r.design==='parade' && !ctx.closing))continue
-      else if(next.lastMain && t-next.lastMain<6000)r.status='grouped'
+      else if(!ctx.powered && ((r.design==='flag' && !ctx.afterPlay) || (r.design==='parade' && !ctx.closing))){stillWaiting=true;continue}
+      else if(lastMain && t-lastMain<6000)r.status='grouped'
       else {
-        r.status='shown';r.shownAt=t;next.lastMain=t
-        cue={side:r.side,design:r.design,start:t,end:t+(ctx.paired?2000:duration[r.design])}
+        r.status='shown';r.shownAt=t;lastMain=t
+        cue={side:r.side,design:r.design,start:t,end:t+(ctx.paired?2000:gifts[r.design].seconds*1000)}
       }
-      changed=true
+      streaks[key]=r
     }
-    if(changed){
-      try{this.commit(next)}catch{this.retryAt=t+1000;return}
-      this.waiting=Object.values(next.streaks).some(r=>r.status==='waiting')
+    if(Object.keys(streaks).length){
+      try{this.commit({streaks,lastMain})}catch{this.retryAt=t+1000;return}
+      this.waiting=stillWaiting
       this.cue=cue
       this.cueRound=current
     }

@@ -1,0 +1,31 @@
+{
+  "seed": 571,
+  "baseline": {
+    "capi": 24,
+    "ganso": 31
+  },
+  "powered": {
+    "capi": 34,
+    "ganso": 31
+  },
+  "grants": [
+    {
+      "design": "flag",
+      "team": "capi",
+      "count": 5,
+      "targetRound": 1
+    }
+  ],
+  "duplicates": 1,
+  "guides": [
+    "🌹  Rivales a media velocidad · 4 s",
+    "🌊  Aliados +50 % velocidad · 4 s",
+    "🚩  +2 puntos para tu equipo",
+    "🎺  +3 naranjas para tu equipo",
+    "☄️  3 de daño al rival más cerca del objetivo",
+    "✨  Cura hasta 2 PV por aliado en pie",
+    "🎉  +1 punto y +1 naranja",
+    "🥁  Aliados con daño doble · 4 s"
+  ],
+  "errors": []
+}

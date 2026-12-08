@@ -61,3 +61,20 @@ En 5/5 se compararon 200 pares por orden y ventana, en la orientación original.
 | Impulso | +0,300 | +0,5 | −0,095 | +1,5 |
 
 Estas políticas quedaron dentro de los umbrales exploratorios de 5 puntos de margen y 8 puntos porcentuales de victoria en 5/5. Falta medir por marcador previo, otras poblaciones y decisiones de personas. El ensayo usa únicamente comandos sintéticos. La revancha, la legibilidad en OBS, el acceso de la cuenta y el ingreso neto requieren evidencia del piloto.
+
+## Quién ganó en la demostración de la tribuna
+
+En la revancha del 8 de diciembre había siete Capibaras y tres Gansos del escenario, y Mora ingresó en Capibaras. Su voto a Guardia se registró pero la pantalla mostró que faltaba fruta. Una votación necesita una orden en el depósito para cambiar la jugada.
+
+Se ejecutaron 1.200 rondas con `node --import tsx scripts/balance-tribuna.ts`. Son 100 semillas (571–670), dos tamaños de plantilla, tres políticas de voto y dos orientaciones. Todos los escenarios empiezan con la ronda de lluvia, un NPC por bando e ingresos durante la preparación. Cada votante elige Guardia un segundo después de abrirse cada ventana. Los resultados siguientes corresponden a las 100 rondas con A en Capibaras.
+
+| A/B | Votación | Gana A | Gana B | Empates | Guardias aplicadas A/B |
+|---|---|---:|---:|---:|---:|
+| 5/5 | Nadie | 48 | 51 | 1 | 0/0 |
+| 5/5 | Solo A | 57 | 43 | 0 | 113/0 |
+| 5/5 | Ambos | 46 | 54 | 0 | 113/106 |
+| 8/3 | Nadie | 100 | 0 | 0 | 0/0 |
+| 8/3 | Solo A | 100 | 0 | 0 | 196/0 |
+| 8/3 | Ambos | 100 | 0 | 0 | 196/59 |
+
+Los seis recuentos se repitieron a favor de los mismos grupos al intercambiar colores. En este ensayo aislado el 8/3 explica una ventaja mayor que el voto. Para la próxima prueba de audiencia, usar el escenario parejo y registrar cuántos espectadores vuelven a elegir al perdedor después del cierre.

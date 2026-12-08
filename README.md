@@ -3,7 +3,7 @@
 **Capibaras contra gansos por una terma con forma de naranja.** Elegí un bando, mandá tu animal al islote y defendelo durante una ronda de dos minutos. Cuando asoma el cocodrilo, cada bando intenta espantarlo primero mientras sigue la pelea por el islote.
 
 <p align="center">
-  <img src="docs/img/lluvia.png" width="240" alt="Capibaras y gansos disputan el islote durante la lluvia de naranjas">
+  <img src="docs/img/guerra-de-regalos.png" width="240" alt="Guerra de regalos con cinco banderas para Capibaras, el comando !capi ×4 y la guía de poderes">
   <img src="docs/img/salpicar.png" width="240" alt="Los capibaras ganan la Guardia con un salpicón de su bando">
 </p>
 
@@ -11,16 +11,20 @@ El juego está pensado para TikTok LIVE. La versión jugable corre en tu PC e in
 
 ## Jugá tu primera ronda
 
-Versión 0.6.0 probada en Windows con Node.js 22.23.4 y npm. Desde la raíz del repositorio, ejecutá:
+Versión **0.7.0** probada en Windows con Node.js 22.23.4 y npm. Desde la raíz del repositorio, ejecutá:
 
 ```sh
 npm ci
-npm start
+npm run cabina
 ```
 
-1. Abrí el [panel del estanque](http://127.0.0.1:3000/admin), escribí tu alias y enviá `!capi` o `!ganso`. Buscá tu nombre sobre el animal que entra a la cancha.
+1. Abrí el [panel del estanque](http://127.0.0.1:3016/admin), escribí tu alias y enviá `!capi` o `!ganso`. Buscá tu nombre sobre el animal que entra a la cancha.
 2. Pulsá **Simular 50 espectadores** para sumar 25 animales por bando. Cada segundo, la mayor presión en el islote da un punto. Cuentan hasta seis unidades por bando. Si empatan, deciden las naranjas entregadas.
-3. Abrí el [juego en vertical](http://127.0.0.1:3000/overlay) en otra pestaña. Para escuchar a **Radio Terma**, pulsá **Activar voz** y aprobá un comentario desde la cabina del panel.
+3. Abrí el [juego en vertical](http://127.0.0.1:3016/overlay) en otra pestaña. Para escuchar a **Radio Terma**, pulsá **Activar audio** y aprobá un comentario desde la cabina del panel.
+
+Para probar **Guerra de regalos**, elegí **Guerra de regalos · 5 contra 5** en Dirección de cancha. Enviá cinco 🚩 con el alias **Capi 1**. Al confirmar la racha, su equipo suma diez puntos. La guía de la arena explica uno de los ocho poderes cada cinco segundos. La semilla 571 dio 24–31 para Gansos sin regalos y 34–31 para Capibaras con esas banderas. [Prueba y resultados](docs/resultado-poderes-07.json) · [Reglas de los ocho regalos](CAPY_WARS_MASTER.md#guerra-de-regalos)
+
+Desde el mismo panel podés ensayar los seis formatos, escuchar a los dos relatores y ajustar por separado música, impactos y voz. La cabina usa perfiles de ensayo temporales. Para conservar los perfiles entre sesiones, ejecutá `npm start` y abrí el [panel local en el puerto 3000](http://127.0.0.1:3000/admin). Para OBS, esa instancia ofrece una [vista de emisión manual](http://127.0.0.1:3000/overlay?emision=manual&radio=1). El operador carga el chat desde el panel. La conexión automática a Regalos de TikTok queda pendiente.
 
 El primer arranque genera el arte y compila el juego. Mantené la terminal abierta mientras jugás. Para cerrar el servidor, usá `Ctrl+C`.
 
@@ -34,10 +38,10 @@ El primer arranque genera el arte y compila el juego. Mantené la terminal abier
 | `!guardia` · `!atajo` · `!impulso` | Votá por tu equipo en los segundos 20–26 o 72–78 de disputa. La opción ganadora consume la orden de tu base. |
 | Gajo a la deriva | En el tercer evento, el aro cambia de lado durante 12 segundos. Solo el aro activo da puntos. |
 | `!alentar` | Una ovación gratuita por persona y ronda para la tribuna de su equipo. |
-| Racha simulada | La cabina elige tormenta, ola, bandera o desfile. El cierre confirma las unidades y el lateral reconoce al bando. |
-| Revancha | El resultado muestra la jugada del perdedor. Reservá bando para entrar a la siguiente ronda. |
+| Racha simulada | La cabina ofrece ocho emojis. En Guerra de regalos, cada unidad confirmada aplica su poder una vez. En las escenas de reconocimiento, el equipo recibe un festejo visual. |
+| Revancha | El resultado muestra la jugada del perdedor. Tu personaje vuelve automáticamente. Durante el cierre podés reservar otro bando para la próxima ronda. |
 
-Jugar al menos 15 segundos da **10 XP** al cierre de la ronda. Tu alias conserva el progreso al reiniciar. A los **30 XP** desbloqueás Guerrero y a los **100 XP**, Legendario.
+Jugar al menos 15 segundos da **10 XP** al cierre de la ronda. En el servidor de perfiles persistentes, tu alias conserva el progreso al reiniciar. A los **30 XP** desbloqueás Guerrero y a los **100 XP**, Legendario.
 
 ## Desarrollo
 
@@ -45,7 +49,7 @@ El servidor local lleva el reloj, el daño y el puntaje. El panel y la arena rec
 
 | Comando | Para qué sirve |
 | --- | --- |
-| `npm test` | Prueba las reglas de la ronda, la XP y la cabina. |
+| `npm test` | Prueba las reglas de la ronda, poderes, rachas, XP y formatos de la cabina. |
 | `npm run build` | Genera las imágenes, comprueba los tipos y compila con Vite. |
 | `npm run test:visual` | Después del build, recorre el panel y el juego en un navegador local. |
 

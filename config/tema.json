@@ -1,0 +1,6 @@
+{
+  "title": "CAPY WARS",
+  "map": "/pond.png",
+  "capi": {"name":"Capibaras","short":"Capis","command":"!capi","portrait":"/capi-portrait.png","sprites":"/capi","color":"#ffa750"},
+  "ganso": {"name":"Gansos","short":"Gansos","command":"!ganso","portrait":"/ganso-portrait.png","sprites":"/ganso","color":"#74e3de"}
+}

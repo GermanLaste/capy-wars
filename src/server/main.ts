@@ -1,4 +1,5 @@
 import Fastify from 'fastify'
+import project from '../../package.json'
 import files from '@fastify/static'
 import { WebSocketServer, WebSocket } from 'ws'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -12,7 +13,11 @@ import type { Side, GiftInput } from '../contracts/support'
 import { Studio } from './studio'
 import { studioAction } from '../contracts/studio'
 import { Round } from '../game/round'
-import { arenaCommandSchema, commandSchema } from '../contracts/arena'
+import { Programa } from '../game/programa'
+import { raceStore } from './record-lancha'
+import { Radio } from './radio'
+import { gifts } from '../contracts/support'
+import { arenaCommandSchema, commandSchema, names } from '../contracts/arena'
 import { localIdentity, profile, qualifyingSeconds, awardXP } from '../contracts/progress'
 import { Profiles } from './profiles'
 import settings from '../../config/game.json'
@@ -29,6 +34,14 @@ let profiles = new Profiles(profileRoot)
 let round = new Round(id => profiles.xp(id))
 const sessionRoot=resolve(profileRoot,'sessions')
 let support=new Support(sessionRoot,process.env.CAPY_LIVE_ID || broadcastId,settings.seed)
+const records=raceStore(resolve(process.env.CAPY_RECORD_DIR || (pilotEnabled?'data/cabina':profileRoot)))
+const radio=new Radio()
+let program=new Programa(records.read(),records.save)
+function both<T>(act:(r:Round)=>T){
+  const result=act(round)
+  if(program.replay.branch)act(program.replay.branch)
+  return result
+}
 let settled = 0
 let retryAfter = 0
 round.progressMessage = profiles.warning
@@ -40,7 +53,7 @@ function settle() {
     profiles.settle(broadcastId,round.roundId,round.eligible().map(a=>a.id))
     support.finish(broadcastId+'/'+round.roundId,{round:round.roundId,run:broadcastId,winner:round.winner,exhibition:round.exhibition,
       score:round.score,oranges:round.oranges,cheers:round.cheers,participants:[...round.actors.values()].filter(u=>!u.npc).map(u=>({alias:u.alias,team:u.team})),
-      event:round.eventType,croc:round.croc,orders:round.orderHistory,xp:round.eligible().map(a=>({alias:a.alias,awarded:awardXP}))})
+      scene,event:round.eventType,croc:round.croc,orders:round.orderHistory,xp:round.eligible().map(a=>({alias:a.alias,awarded:awardXP}))})
     round.showAwards()
     settled = round.roundId
     round.progressMessage = profiles.warning
@@ -53,22 +66,27 @@ function settle() {
 }
 function step() {
   if (!settle()) return false
-  round.tick()
+  if(!round.paused){
+    program.replay.before(round)
+    round.tick()
+    program.after(round)
+  }
   return settle()
 }
 let studio = new Studio()
-let scene: 'revancha' | 'ola' | 'bandera' | 'orden' | 'gajo' | 'libre' = 'libre'
+let scene: 'revancha' | 'ola' | 'bandera' | 'orden' | 'gajo' | 'libre' | 'programa' | 'parejo' | 'poderes' = 'libre'
 function context(side:Side='neutral'){
   return {run:broadcastId,round:round.roundId,side,paused:round.paused,effects:studio.snapshot().effectsEnabled,
     afterPlay:round.phase==='celebrar' || round.croc.seconds>0 && ['defeated','escaped','tied'].includes(round.croc.phase) || round.tactics.resultUntil>round.time,
-    closing:round.phase==='celebrar',paired:scene==='ola'||scene==='bandera'}
+    powered:scene==='poderes',closing:round.phase==='celebrar',paired:scene==='ola'||scene==='bandera'}
 }
 function receiveGift(input:GiftInput){
   const actor=round.actors.get(identity(input.alias,input.participant))
   const ambiguous=!input.participant && actor && [...round.actors.values()].some(u=>u.id!==actor.id && localIdentity(u.alias)===localIdentity(input.alias))
-  return support.gift(input,context(ambiguous?'neutral':actor?.team))
+  return support.gift(input,context(ambiguous?'neutral':actor?.team),
+    (design,team,count)=>both(r=>r.applyPower(design,team,count)))
 }
-const snapshot = () => publicSnapshot({...round.snapshot(),progressMessage:round.progressMessage||support.warning,studio:studio.snapshot(),support:support.snapshot(),...(pilotEnabled ? {pilot:scene} : {})}, session)
+const snapshot = () => publicSnapshot({...round.snapshot(),program:program.snapshot(round,!!studio.snapshot().aliasesHidden),progressMessage:round.progressMessage||support.warning||program.warning,studio:studio.snapshot(),support:support.snapshot(),...(pilotEnabled ? {pilot:scene,powersAvailable:true} : {})}, session)
 const app = Fastify({ bodyLimit: 2048 })
 const connections = new WebSocketServer({ noServer: true, maxPayload: 1024 })
 app.addHook('onRequest', async (req, res) => {
@@ -76,7 +94,7 @@ app.addHook('onRequest', async (req, res) => {
   if (req.method === 'POST' && (req.headers.origin !== origin || req.headers['x-capy-session'] !== session))
     return res.code(403).send({ text: 'Reabrí el panel local para operar.' })
 })
-app.get('/health', async () => ({ ok: true, game: 'CAPY WARS', version:'0.6.0', roundId: round.roundId, mode: 'simulador' }))
+app.get('/health', async () => ({ ok: true, game: 'CAPY WARS', version:project.version, roundId: round.roundId, mode: 'simulador' }))
 app.get('/api/session', async (req,res) => {
   res.header('Cache-Control','no-store')
   if(req.headers['x-capy-panel'] !== 'local') return res.code(403).send()
@@ -87,18 +105,20 @@ app.post('/api/command', async (req,res) => {
   if (!result.success) return res.code(400).send({ text: 'Revisá el alias y el comando de equipo, salpicón o voto.' })
   const {command,alias,participant}=result.data
   const id=identity(alias,participant)
-  const apply=()=>{
+  const apply=(r:Round)=>{
     switch(command){
-      case '!salpicar': return round.splash(alias,id)
-      case '!alentar': return round.cheer(alias,id)
-      case '!guardia': return round.vote(alias,'guardia',id)
-      case '!atajo': return round.vote(alias,'atajo',id)
-      case '!impulso': return round.vote(alias,'impulso',id)
-      default:return round.join(alias,command==='!capi'?'capi':'ganso',id)
+      case '!salpicar': return r.splash(alias,id)
+      case '!alentar': return r.cheer(alias,id)
+      case '!guardia': return r.vote(alias,'guardia',id)
+      case '!atajo': return r.vote(alias,'atajo',id)
+      case '!impulso': return r.vote(alias,'impulso',id)
+      case '!capi':case '!ganso':return r.join(alias,command==='!capi'?'capi':'ganso',id)
+      default:return {text:r===round?program.command(r,id,command):''}
     }
   }
-  const reply=apply()
+  const reply=both(apply)
   support.record({type:'command',run:broadcastId,round:round.roundId,tick:round.ticks,...result.data,result:reply.text})
+  both(r=>r.recordChat(command))
   return reply
 })
 app.post('/api/studio', async (req,res) => {
@@ -117,6 +137,37 @@ app.post('/api/studio', async (req,res) => {
   return {text:studio.act(parsed.data)}
 })
 app.get('/api/studio/gifts', async () => support.donors())
+app.post('/api/programa',async(req,res)=>{
+  const input=z.object({action:z.enum(['lancha','tapa','repetir','centro','corredor','ocultar']),community:z.string().trim().min(1).max(24).regex(/^[\p{L}\p{N} -]+$/u).default('Estanque local')}).safeParse(req.body)
+  if(!input.success)return res.code(400).send({text:'Revisá el formato y el nombre de la comunidad.'})
+  const {action,community}=input.data
+  if(round.paused && action!=='ocultar')return res.code(409).send({text:'Reanudá la ronda.'})
+  if(action==='lancha')return {text:program.startRace(round,community)}
+  if(action==='tapa')return {text:program.showCover(round)}
+  if(action==='repetir')return {text:program.replay.play(round.time)}
+  if(action==='ocultar'){program.hide();return {text:'Volvés a la cancha.'}}
+  return {text:program.desk(round,action)}
+})
+app.get('/radio/cortina/:key',async(req,res)=>{
+  const {key}=req.params as {key:string}
+  if(!/^[a-z]+$/.test(key))return res.code(404).send()
+  return res.sendFile(key+'.mp3',resolve('assets/radio'))
+})
+app.get('/radio/comentario/:session/:id',async(req,res)=>{
+  const params=req.params as {session:string,id:string}
+  const current=()=>{
+    const s=studio.snapshot()
+    return !round.paused&&!s.muted&&!s.aliasesHidden&&s.session===params.session&&s.comment?.voice&&String(s.comment.id)===params.id?s.comment:null
+  }
+  const line=current()
+  res.header('Cache-Control','no-store')
+  if(!line)return res.code(404).send()
+  try{
+    const audio=await radio.read(params.session+'/'+params.id,line.text)
+    if(!current())return res.code(410).send()
+    return res.type('audio/wav').send(audio)
+  }catch{return res.code(503).send()}
+})
 app.get('/api/export',async (_req,res)=>res.header('Cache-Control','no-store').header('Content-Disposition','attachment; filename="capy-sesion.json"').send(support.export()))
 for(const effect of ['ola','bandera']){
   app.get('/media/tribuna/'+effect+'.webm',async (_req,res)=>res.sendFile('obs-'+effect+'.webm',resolve('docs/piloto-live')))
@@ -127,16 +178,18 @@ if (pilotEnabled) {
     app.get('/ensayo/'+effect+'.webm',async (_req,res)=>res.redirect('/media/tribuna/'+effect+'.webm'))
   }
   app.post('/api/ensayo',async (req,res)=>{
-    const parsed=z.object({scene:z.enum(['revancha','ola','bandera','orden','gajo','libre'])}).safeParse(req.body)
+    const parsed=z.object({scene:z.enum(['revancha','ola','bandera','orden','gajo','libre','programa','parejo','poderes'])}).safeParse(req.body)
     if (!parsed.success) return res.code(400).send({text:'Escena desconocida.'})
     if(parsed.data.scene==='gajo' && !settings.sliceEnabled)return res.code(409).send({text:'El gajo está apagado en la configuración.'})
     scene=parsed.data.scene
     broadcastId=randomUUID()
     support.close()
-    support=new Support(sessionRoot,broadcastId,settings.seed)
+    const seed=scene==='programa'?583:settings.seed
+    support=new Support(sessionRoot,broadcastId,seed)
     profiles=new Profiles(resolve(profileRoot,broadcastId))
-    round=new Round(id=>profiles.xp(id))
+    round=new Round(id=>profiles.xp(id),seed)
     studio=new Studio()
+    program=new Programa(records.read(),records.save)
     studio.act({action:'effects-on'})
     settled=0
     retryAfter=0
@@ -144,15 +197,37 @@ if (pilotEnabled) {
       for(let n=1;n<=7;n++)round.join('Capi '+n,'capi')
       for(let n=1;n<=3;n++)round.join('Ganso '+n,'ganso')
     }
-    if(scene!=='libre'){
+    if(scene==='programa'){
+      const addCrews=()=>{
+        for(let i=1;i<=4;i++){
+          for(const side of ['capi','ganso'] as const){
+            const alias=(side==='capi'?'Capi ':'Ganso ')+i
+            round.join(alias,side)
+            support.record({type:'command',run:broadcastId,round:round.roundId,tick:round.ticks,alias,command:'!'+side})
+          }
+        }
+      }
+      addCrews()
+      while(round.phase!=='celebrar'){
+        if(round.tactics.open && round.vote('Capi 1','impulso').status==='voted'){
+          support.record({type:'command',run:broadcastId,round:round.roundId,tick:round.ticks,alias:'Capi 1',command:'!impulso'})
+        }
+        program.replay.before(round);round.tick();program.after(round)
+      }
+      if(!settle())return res.code(503).send({text:round.progressMessage})
+      while(round.roundId===1)round.tick()
+      for(let i=0;i<settings.preparation*settings.tickHz;i++)round.tick()
+    }else if(scene==='parejo'||scene==='poderes'){
+      for(let i=1;i<=5;i++){
+        round.join('Capi '+i,'capi');round.join('Ganso '+i,'ganso')
+      }
+    }else if(scene!=='libre'){
       addTeams()
       if(scene!=='revancha' && scene!=='orden'){
         while(round.roundId===1)round.tick()
-        addTeams()
       }
       if(scene==='gajo'){
         while(round.roundId===2)round.tick()
-        addTeams()
       }
       const start=scene==='revancha' ? 103 : scene==='gajo' ? 288 : scene==='orden' ? 80 : 170
       while(round.time<start)round.tick()
@@ -176,8 +251,9 @@ app.post('/api/rehearse', async (req,res) => {
   const id = localIdentity(alias)
   const blocked = () => res.code(503).send({text:round.progressMessage})
   if (!settle()) return blocked()
+  if(round.phase==='celebrar')both(r=>r.join(alias,team))
   while (round.phase === 'celebrar') if (!step()) return blocked()
-  round.join(alias,team)
+  both(r=>r.join(alias,team))
   const actor = round.actors.get(id)!
   const tooLate = round.phase === 'disputar' && round.time-actor.born + settings.battle-round.elapsed/settings.tickHz < qualifyingSeconds
   const finishBattle = () => {
@@ -188,7 +264,7 @@ app.post('/api/rehearse', async (req,res) => {
   if (tooLate) {
     const closingRound = round.roundId
     while (round.roundId === closingRound) if (!step()) return blocked()
-    round.join(alias,team)
+    both(r=>r.join(alias,team))
     if (!finishBattle()) return blocked()
   }
   return {text:alias+' · '+profiles.xp(id)+' XP guardada.'}
@@ -199,16 +275,16 @@ app.post('/api/control', async (req,res) => {
   const { action } = result.data
   support.record({type:'control',run:broadcastId,round:round.roundId,tick:round.ticks,action})
   if (action === 'croc') {
-    if (!round.callCrocodile()) return res.code(409).send({ text: 'La invasión está disponible solo en una ronda de cocodrilo sin pausar.' })
+    if (!both(r=>r.callCrocodile())) return res.code(409).send({ text: 'La invasión está disponible solo en una ronda de cocodrilo sin pausar.' })
     return { text: '¡El cocodrilo invade el islote!' }
   }
   if (action === 'rain') {
-    if (!round.callRain()) return res.code(409).send({ text: 'Esperá una ronda en disputa con la lluvia disponible.' })
+    if (!both(r=>r.callRain())) return res.code(409).send({ text: 'Esperá una ronda en disputa con la lluvia disponible.' })
     return { text: '¡Se viene la lluvia de naranjas!' }
   }
   if (action === 'crowd') {
     if (round.paused) return res.code(409).send({ text: 'Reanudá la ronda para sumar espectadores.' })
-    round.crowd()
+    both(r=>r.crowd())
     return { text: round.phase === 'celebrar' ? 'El grupo entra en la próxima ronda.' : 'Grupo de 50 espectadores en el estanque.' }
   }
   round.paused = action === 'pause'
@@ -239,6 +315,8 @@ function advanceArena(){
   }
   step()
   support.advance(context())
+  const cue=support.snapshot().cue
+  if(cue && cue.side!=='neutral')program.gift(round.roundId,gifts[cue.design].name+' · '+names[cue.side])
 }
 // Measure elapsed time against a monotonic clock. Timer precision varies on Windows.
 const tickMs=1000/settings.tickHz
@@ -262,6 +340,7 @@ const timer=setInterval(()=>{
 console.log('CAPY WARS · ' + origin + '/overlay · ' + origin + '/admin')
 async function stop() {
   clearInterval(timer)
+  radio.close()
   support.close()
   for(const client of connections.clients) client.terminate()
   await app.close()

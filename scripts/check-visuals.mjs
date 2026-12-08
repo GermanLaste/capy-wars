@@ -79,7 +79,7 @@ try {
   await admin.locator('#submit').click()
   await admin.locator('#roses').fill('3')
   await admin.locator('#gift').click()
-  await arena.locator('#donors li').filter({hasText:'Naranja'}).getByText('🌹×3',{exact:true}).waitFor()
+  await arena.locator('#gift-rail[data-design=storm]:visible').waitFor()
   await arena.locator('#field.storm').waitFor()
   await arena.screenshot({path:'artifacts/visual/cabina.png'})
   await admin.getByRole('button',{name:'Desactivar efectos'}).click()
@@ -91,7 +91,7 @@ try {
   assert.match(await arena.locator('#event-timer').innerText(),/LLUVIA EN/)
   const send = admin.locator('#submit')
   await send.click()
-  await arena.locator('#donors').getByText('Naranja',{exact:true}).waitFor()
+  assert.equal(await arena.locator('#gift-menu span:visible').count(),8)
   await mkdir('artifacts/visual',{recursive:true})
   await arena.screenshot({path:'artifacts/visual/entrada.png'})
   await send.click()
@@ -129,9 +129,9 @@ try {
     await rehearse.click()
     await admin.getByText(new RegExp('Naranja · '+n*10+' XP ·')).waitFor()
     if (n===1) {
-      // Queue the alias for the next (crocodile) round while the result is on screen.
-      await send.click()
+      // The participant returns without sending another join command.
       await admin.locator('#croc:enabled').waitFor({timeout:35000})
+      await arena.locator('#scene[data-units="3"]').waitFor()
       const finishSolo=await recordArena('cancha-solo')
       await admin.getByRole('button',{name:/Adelantar cocodrilo/}).click()
       await arena.getByText('¿Quién espanta al cocodrilo?').waitFor({timeout:45000})

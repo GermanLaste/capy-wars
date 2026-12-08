@@ -6,10 +6,11 @@ const alias = commandSchema.shape.alias
 export const studioAction = z.discriminatedUnion('action',[
   z.object({action:z.literal('read'),alias,text:z.string().trim().min(1).max(100)}),
   z.object({action:z.literal('gift'),alias,...giftFields}).strict(),
-  z.object({action:z.enum(['skip','clear','mute','unmute','effects-on','effects-off','aliases-on','aliases-off'])})
+  z.object({action:z.enum(['skip','clear','mute','unmute','effects-on','effects-off','aliases-on','aliases-off','music-on','music-off','hits-on','hits-off'])})
 ])
 export type GiftRow = {alias:string,count:number}
 export type StudioState = {
+  musicEnabled?:boolean, hitsEnabled?:boolean,
   aliasesHidden?:boolean, effectsEnabled:boolean, session:string, muted:boolean, queued:number,
   comment: {id:number,alias:string,text:string,voice:boolean,started:number} | null,
   gifts:GiftRow[], storm:number, stormAt:number

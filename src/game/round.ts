@@ -1,3 +1,4 @@
+import type { Design, Grant } from '../contracts/support'
 import settings from '../../config/game.json'
 import { localIdentity, profile, qualifyingSeconds } from '../contracts/progress'
 import { emptyBallot as ballot, emptyTactics as tactics, center, teams, orders, names, type Order, roleHealth as hp, spawnY, type Team, type Unit, type Pair, type Phase, type Snapshot, type Role, type Rain, type OrangeDrop } from '../contracts/arena'
@@ -35,6 +36,55 @@ export class Round {
   tactics = tactics()
   orderHistory:{window:number,team:Team,votes:Record<Order,number>,result:string}[]=[]
   exhibition = false
+  private chatBursts:NonNullable<Snapshot['chatBursts']>=[]
+  private lastPower?:Grant
+  private timers={storm:zeros(),wave:zeros(),drum:zeros()}
+  private rematchPowers=new Map<string,{design:Design,team:Team,count:number}>()
+  recordChat(command:string){
+    if(this.paused)return
+    const recent=this.chatBursts.filter(entry=>this.time-entry.at<4)
+    const count=(recent.find(entry=>entry.command===command)?.count??0)+1
+    this.chatBursts=[{command,count,at:this.time},...recent.filter(entry=>entry.command!==command)].slice(0,3)
+  }
+  applyPower(design:Design,team:Team,count:number){
+    if(this.paused)return
+    this.lastPower={design,team,count,at:this.time,rematch:this.phase==='celebrar'}
+    if(this.phase==='celebrar'){
+      const key=team+'/'+design
+      this.rematchPowers.set(key,{design,team,count:count+(this.rematchPowers.get(key)?.count??0)})
+      return
+    }
+    const enemy=team==='capi'?'ganso':'capi'
+    switch(design){
+      case 'storm':case 'wave':case 'drum':{
+        const target=design==='storm'?enemy:team
+        const start=this.time+(this.phase==='preparar'?settings.preparation-this.elapsed/settings.tickHz:0)
+        const end=start+settings.battle-(this.phase==='disputar'?this.elapsed/settings.tickHz:0)
+        this.timers[design][target]=Math.min(end,Math.max(start,this.timers[design][target])+4*count)
+        break
+      }
+      case 'flag': this.score[team]+=2*count;break
+      case 'parade': this.deposit(team,3*count);break
+      case 'confetti': this.score[team]+=count;this.deposit(team,count);break
+      case 'fireflies':
+        for(const a of this.actors.values())if(a.team===team && a.downUntil<=this.time)a.health=Math.min(hp[a.role],a.health+2*count)
+        break
+      case 'comet':{
+        const distance=(a:Actor)=>Math.hypot(a.x-this.objectiveX,a.y-center.y)
+        const targets=[...this.actors.values()].filter(a=>a.team===enemy && a.downUntil<=this.time)
+          .sort((a,b)=>distance(a)-distance(b) || (a.id<b.id?-1:1))
+        let left=count
+        for(const a of targets){
+          if(!left)break
+          const guard=this.tactics.effects[a.team]
+          const shield=guard?.order==='guardia' && guard.until>this.time && guard.ids.includes(a.id)?a.shield:0
+          const strikes=Math.min(left,Math.ceil((a.health+shield)/3))
+          this.damage(a,3*strikes);left-=strikes
+        }
+        break
+      }
+    }
+  }
   private firstJoin:Partial<Record<Team,number>> = {}
   private voters = new Set<string>()
   private roster = new Set<string>()
@@ -48,6 +98,7 @@ export class Round {
   log: Snapshot['log'] = []
   private logId = 0
   private nextRole = zeros()
+  private knockouts: NonNullable<Snapshot['knockouts']> = []
   private rainStart = settings.rainAtBattleSecond
   private drops: OrangeDrop[] = []
   eventType: RoundEvent = 'rain'
@@ -88,6 +139,11 @@ export class Round {
     private readonly targetPolicy: TargetPolicy = 'first'
   ) { this.next() }
   get time() { return this.ticks / settings.tickHz }
+  fork():Round {
+    // Copy the Maps, Sets and actor state together. Only the XP reader is shared.
+    const {readXP,...state}=this
+    return Object.assign(new Round(readXP,this.seed,this.pressureCap,this.targetPolicy),structuredClone(state))
+  }
   note(text: string, team?: Team) {
     this.log.unshift({ id: ++this.logId, at:this.time, text, team })
     this.log.length = Math.min(this.log.length, 12)
@@ -100,6 +156,9 @@ export class Round {
     this.oranges = zeros()
     this.pressure = zeros()
     this.tactics = tactics()
+    this.chatBursts=[]
+    this.lastPower=undefined
+    this.timers={storm:zeros(),wave:zeros(),drum:zeros()}
     this.orderHistory=[]
     this.firstJoin = {}
     this.exhibition = false
@@ -123,18 +182,29 @@ export class Round {
       ? {...event('scheduled'),seconds:settings.preparation+settings.crocAtBattleSecond}
       : event('unavailable')
     this.evolutions = []
-    this.actors.clear()
+    const returning = this.actors
+    this.actors = new Map()
+    this.knockouts = []
     this.add('npc:capi', 'NPC Termal', 'capi', true)
     this.add('npc:ganso', 'NPC Bocina', 'ganso', true)
     this.note('Comienza la ronda ' + this.roundId)
+    for (const actor of returning.values()) {
+      if (actor.npc || actor.id.startsWith('sim:')) continue
+      const choice = this.pending.get(actor.id) ?? actor
+      this.add(actor.id, choice.alias, choice.team, false, choice.team === actor.team ? actor.role : undefined)
+      this.pending.delete(actor.id)
+    }
     for (const [id, choice] of this.pending) this.add(id, choice.alias, choice.team)
     this.pending.clear()
+    for(const grant of this.rematchPowers.values())this.applyPower(grant.design,grant.team,grant.count)
+    this.rematchPowers.clear()
   }
-  private add(id: string, alias: string, team: Team, npc = false) {
+  private add(id: string, alias: string, team: Team, npc = false, returningRole?: Role) {
     const n = hash(this.roundId + '/' + (npc ? 'npc' : id),this.seed)
     const side = team === 'capi' ? 1 : -1
     if (!npc) this.firstJoin[team] ??= this.time
-    const role = npc ? 'guardian' : roles[this.nextRole[team]++ % roles.length]
+    const slot = npc ? 'guardian' : roles[this.nextRole[team]++ % roles.length]
+    const role = returningRole ?? slot
     const lane = side*((n % 23) - 11)
     const actor: Actor = {
       id, alias, team, role, npc, x: center.x + lane, y: spawnY[team], born: this.time,
@@ -273,11 +343,13 @@ export class Round {
     this.note(text,actor.team)
     return {status:'splashed',text}
   }
-  private deposit(team:Team) {
-    this.oranges[team]++
-    if (this.oranges[team]%settings.fruitPerOrder) return
-    if (this.tactics.stock[team]) this.tactics.overflow[team]++
-    else this.tactics.stock[team]=1
+  private deposit(team:Team,count=1) {
+    const before=this.oranges[team]
+    this.oranges[team]+=count
+    const orders=Math.floor(this.oranges[team]/settings.fruitPerOrder)-Math.floor(before/settings.fruitPerOrder)
+    if(!orders)return
+    this.tactics.overflow[team]+=orders-(this.tactics.stock[team]?0:1)
+    this.tactics.stock[team]=1
   }
   private activate(team:Team, order:Order) {
     const distance = (a:Actor) => Math.hypot(a.x-(order==='atajo'?center.x:this.objectiveX),a.y-(order==='atajo' ? spawnY[team] : center.y))
@@ -406,7 +478,9 @@ export class Round {
     let bonus=0
     if (effect && effect.until>this.time && effect.ids.includes(a.id))
       bonus=effect.order==='atajo' ? settings.shortcutSpeed : effect.order==='impulso' ? settings.impulseSpeed : 0
-    const step=Math.min(distance,speed[a.role]*(1+bonus)/settings.tickHz)
+    const wave=this.timers.wave[a.team]>this.time?1.5:1
+    const storm=this.timers.storm[a.team]>this.time?0.5:1
+    const step=Math.min(distance,speed[a.role]*(1+bonus)*wave*storm/settings.tickHz)
     a.x += dx / distance * step
     a.y += dy / distance * step
     if (Math.abs(dx) > 1) a.facing = Math.sign(dx)
@@ -452,24 +526,27 @@ export class Round {
       if (target) {
         a.attackAt = this.time
         a.facing = Math.sign(target.x-a.x) || a.facing
-        hits.set(target, (hits.get(target) ?? 0)+1)
+        hits.set(target, (hits.get(target) ?? 0)+(this.timers.drum[a.team]>this.time?2:1))
       }
     }
-    for (const [a, damage] of hits) {
-      const effect=this.tactics.effects[a.team]
-      const absorbed=effect?.order==='guardia' && effect.until>this.time && effect.ids.includes(a.id) ? Math.min(a.shield,damage) : 0
-      a.shield-=absorbed
-      this.redundantDamage+=Math.max(0,damage-absorbed-a.health)
-      a.health -= damage-absorbed
-      if (a.health > 0) continue
-      if (effect) effect.ids=effect.ids.filter(id=>id!==a.id)
-      a.downUntil = this.time + settings.respawnSeconds
-      a.x = center.x + a.lane
-      a.y = spawnY[a.team]
-      a.route = 'out'
-      a.carrying = false
-      a.health = hp[a.role]
-    }
+    for (const [a, damage] of hits)this.damage(a,damage)
+  }
+  private damage(a:Actor, damage:number){
+    const effect=this.tactics.effects[a.team]
+    const absorbed=effect?.order==='guardia' && effect.until>this.time && effect.ids.includes(a.id) ? Math.min(a.shield,damage) : 0
+    a.shield-=absorbed
+    this.redundantDamage+=Math.max(0,damage-absorbed-a.health)
+    a.health -= damage-absorbed
+    if (a.health > 0) return
+    if (effect) effect.ids=effect.ids.filter(id=>id!==a.id)
+    this.knockouts=this.knockouts.filter(k=>this.time-k.at<0.6)
+    this.knockouts.push({x:Math.round(a.x), y:Math.round(a.y), at:this.time})
+    a.downUntil = this.time + settings.respawnSeconds
+    a.x = center.x + a.lane
+    a.y = spawnY[a.team]
+    a.route = 'out'
+    a.carrying = false
+    a.health = hp[a.role]
   }
   tick() {
     if (this.paused) return
@@ -496,10 +573,14 @@ export class Round {
     } else this.next()
   }
   snapshot(): Snapshot {
-    return { seq: ++this.seq, roundId: this.roundId, phase: this.phase, eventType:this.eventType,
+    const recentFalls=this.knockouts.filter(k=>this.time-k.at<0.6)
+    return { seq: ++this.seq, roundId: this.roundId, phase: this.phase, eventType:this.eventType, autoRematch:true,
       nextEvent:rotation[this.roundId%rotation.length],slice:this.slice,cheers:{...this.cheers},
       left: Math.ceil(period[this.phase] - this.elapsed / settings.tickHz),
       time: this.time, paused: this.paused, score: { ...this.score }, oranges: { ...this.oranges },
+      knockouts: recentFalls.length?recentFalls.map(k=>({...k})):undefined,
+      chatBursts:this.chatBursts.filter(entry=>this.time-entry.at<4).map(entry=>({...entry})),
+      lastPower:this.lastPower && this.time-this.lastPower.at<3 ? {...this.lastPower}:undefined,
       canAdvance:this.canAdvance, pressure:{...this.pressure}, exhibition:this.exhibition, tactics:structuredClone(this.tactics), control: this.control, controlSeconds: this.controlSeconds, winner: this.winner,
       units: Array.from(this.actors.values(), a => ({
         id: a.id, alias: a.alias, team: a.team, role: a.role, npc: a.npc,

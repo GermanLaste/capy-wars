@@ -1,13 +1,15 @@
+import {teamCommand,theme} from './tema'
 import { z } from 'zod'
 import type { StudioState } from './studio'
 import type { Rank } from './progress'
+import { commandsShow, type ProgramView } from './programa'
 
 export const commandSchema = z.object({
   alias: z.string().trim().min(1).max(24).regex(/^[\p{L}\p{N}_ -]+$/u),
-  command: z.enum(['!capi', '!ganso'])
+  command: z.preprocess(teamCommand,z.enum(['!capi', '!ganso']))
 })
 export type Team = 'capi' | 'ganso'
-export const arenaCommandSchema = commandSchema.extend({ participant:z.string().uuid().optional(), command: z.enum(['!capi','!ganso','!alentar','!salpicar','!guardia','!atajo','!impulso']) })
+export const arenaCommandSchema = commandSchema.extend({ participant:z.string().uuid().optional(), command: z.preprocess(teamCommand,z.enum(['!capi','!ganso','!alentar','!salpicar','!guardia','!atajo','!impulso',...commandsShow])) })
 export const teams = ['capi','ganso'] as const
 export const orders = ['guardia','atajo','impulso'] as const
 export type Order = typeof orders[number]
@@ -41,6 +43,13 @@ export type CrocEvent = {
   seconds: number, hits: Pair, goals: Pair, winner: Team | null
 }
 export type Snapshot = {
+  autoRematch?: boolean
+  knockouts?: {x:number,y:number,at:number}[]
+  chatBursts?: {command:string,count:number,at:number}[]
+  lastPower?:import('./support').Grant
+  pilot?:string
+  powersAvailable?:boolean
+  program?:ProgramView
   legacyBoss?: {health:number,maxHealth:number}
   studio?: StudioState
   support?: import('./support').SupportView
@@ -55,6 +64,6 @@ export type Snapshot = {
   rain: Rain, croc: CrocEvent
   evolutions: { alias: string, team: Team, rank: Rank }[], progressMessage: string
 }
-export const names = { capi: 'Capibaras', ganso: 'Gansos' }
+export const names = { capi: theme.capi.name, ganso: theme.ganso.name }
 export const spawnY = { capi: 477, ganso: 177 }
 export const center = { x: 182, y: 327 }
