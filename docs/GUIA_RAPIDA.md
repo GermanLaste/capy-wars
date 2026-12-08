@@ -7,8 +7,8 @@ Abrí [el panel](http://127.0.0.1:3000/admin) y [el juego](http://127.0.0.1:3000
 3. **Simular 50 espectadores** agrega 25 por equipo. Hay además un NPC por bando. El contador del panel incluye a los participantes simulados y excluye los NPC.
 4. **Pausar ronda** congela el reloj y el juego. Podés recargar cualquiera de las dos pestañas y recuperar la ronda que corre en el servidor.
 5. En los segundos 20–26 y 72–78 de disputa aparece la votación. Usá los botones o enviá `!guardia`, `!atajo` o `!impulso`. Cada tres entregas de tu equipo cargan una orden. Podés votar antes de completar el depósito. El cierre usa el stock de ese instante.
-6. Los eventos rotan entre lluvia (segundo 38), cocodrilo (46) y gajo (44). El gajo avisa tres segundos antes y mantiene el aro lateral durante doce. El botón de adelantar sirve para lluvia y cocodrilo.
-7. Para el cocodrilo, ingresá antes de la alerta y enviá `!salpicar` durante el evento. Cada bando tiene su propio medidor y hasta 18 segundos para llenarlo. El ganador recibe Guardia para hasta tres aliados en el islote. Un empate en el mismo tick o el vencimiento dejan escapar al cocodrilo. La captura sigue durante todo el evento.
+6. La rotación es lluvia (segundo 38), invasión de jefe (46) y gajo (44). En cada nueva invasión cambia la especie. El gajo avisa tres segundos antes de trasladar el aro durante doce.
+7. En una invasión, las tropas atacan al jefe automáticamente. Un participante inscrito al aviso puede usar `!salpicar` para aportar daño y competir por Guardia. La barra muestra los PV y el nombre de la habilidad. En **Dirección de cancha → Jefe del ensayo 5 contra 5**, elegí una especie y pulsá **Probar invasión** para empezar en el aviso.
 
 ## Cabina del ensayo
 
@@ -67,5 +67,5 @@ Abrí la cabina de ensayo con `npm run cabina` y elegí **Guerra de regalos · 5
 
 1. Elegí un alias de la partida, por ejemplo **Capi 1**. Enviá cuatro veces `!capi` durante los siguientes cuatro segundos. La etiqueta inclinada cuenta los cuatro mensajes y el personaje conserva una sola plaza.
 2. En Regalo de prueba, elegí 🚩 y poné **5** unidades. Probá un parcial, confirmá y repetí el cierre. La primera confirmación agrega diez puntos para Capibaras. La repetición se identifica en el registro del operador.
-3. Observá la guía durante 40 segundos para leer los ocho poderes. El renglón superior indica el último regalo, sus unidades y su bando. Al cierre anuncia qué va a la revancha. La pausa contabiliza el regalo sin aplicar poder. Para aportar al juego, el alias debe tener equipo y la partida estar en marcha.
+3. Observá la guía durante 40 segundos para leer los ocho poderes. El renglón superior indica el último regalo, sus unidades y su bando. Al cierre anuncia qué va a la revancha. La pausa contabiliza el regalo sin aplicar poder. Para probarlo desde la sesión inicial, elegí el equipo de prueba junto al selector del regalo. Un personaje inscrito aporta siempre a su propio equipo. El recibo de confirmación aparece junto a los controles del regalo.
 4. **Ensayar ronda con este alias** lleva la simulación al resultado. **Descargar sesión JSON** permite comprobar el campo `power` de cada cierre acreditado y la ronda de destino. Volvé a preparar la escena para repetir la semilla. [Catálogo y reglas](../CAPY_WARS_MASTER.md#guerra-de-regalos)

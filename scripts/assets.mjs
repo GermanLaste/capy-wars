@@ -300,5 +300,40 @@ for (const order of ['guardia','atajo','impulso']) {
   }
   await png(badge,'orden-'+order+'.png',96,96)
 }
+// Three silhouettes for the rotating island encounter, rendered on the same pixel grid as the troops.
+for(const kind of ['shark','jelly','whale']){
+  const sprite=createCanvas(72,56)
+  ctx=sprite.getContext('2d')
+  if(kind==='jelly'){
+    for(const [x,length] of [[17,14],[24,20],[32,15],[40,21],[48,16],[55,12]]){
+      for(let j=0;j<length;j++){
+        const u=x+Math.round(Math.sin(j*.31+x)*3)
+        rect(u,28+j,4,2,'#653579');rect(u+1,28+j,1,1,'#f1a5df')
+      }
+    }
+    oval(36,25,24,17,'#693982');oval(36,24,22,15,'#b06ccd')
+    oval(36,22,17,11,'#dd9dea');oval(30,17,5,3,'#ffdbf8')
+    for(let n=0;n<5;n++)oval(16+n*10,30,5,4,'#ecb3ee')
+    rect(40,23,3,3,'#442951');rect(49,22,3,3,'#442951')
+  }else if(kind==='shark'){
+    poly([[18,29],[3,15],[6,28],[2,38],[21,34]],'#355775')
+    poly([[28,24],[35,7],[41,23]],'#385b73')
+    poly([[12,28],[27,20],[48,20],[68,27],[60,35],[44,38],[27,36],[15,32]],'#426e86')
+    poly([[18,28],[31,22],[49,22],[67,27],[52,30],[41,35],[24,33]],'#77a9b6')
+    poly([[28,31],[48,29],[65,28],[57,34],[42,37]],'#d4e2d7')
+    poly([[33,31],[47,31],[36,43]],'#446981')
+    poly([[49,30],[64,28],[57,33]],'#522d41')
+    for(let k=0;k<4;k++)rect(52+k*2,30-(k>>1),1,2,'#fff3d2')
+    rect(53,24,4,3,'#223746');rect(54,24,1,1,'#fff1bc')
+  }else{
+    poly([[18,32],[2,19],[3,29],[11,35],[2,39],[14,39],[23,34]],'#335a77')
+    oval(40,32,25,13,'#355976');oval(41,30,24,12,'#618cb1')
+    oval(49,34,14,7,'#afcdd2');rect(46,38,13,1,'#77989e')
+    poly([[30,34],[41,36],[30,45],[25,44]],'#3f6987')
+    rect(54,26,3,3,'#283748');rect(54,26,1,1,'#fff0bb')
+    for(const [x,y,width] of [[38,13,3],[36,10,3],[33,8,4],[30,9,2],[41,9,3],[44,6,4],[49,8,2]])rect(x,y,width,4,'#94e6ea')
+  }
+  await png(sprite,kind+'.png',144,112)
+}
 await drawPortraits(out)
 console.log('Arena, personajes, evoluciones y retratos generados.')

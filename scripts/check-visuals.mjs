@@ -134,7 +134,7 @@ try {
       await arena.locator('#scene[data-units="3"]').waitFor()
       const finishSolo=await recordArena('cancha-solo')
       await admin.getByRole('button',{name:/Adelantar cocodrilo/}).click()
-      await arena.getByText('¿Quién espanta al cocodrilo?').waitFor({timeout:45000})
+      await arena.getByText('Cocodrilo en combate').waitFor({timeout:45000})
       for(const team of ['capi','ganso']) assert.deepEqual(await arena.locator('#meter-'+team).evaluate(el=>[el.value,el.max]),[0,1])
       await arena.screenshot({path:'artifacts/visual/cocodrilo.png'})
       await admin.locator('#splash').click()

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import fs, { closeSync, copyFileSync, fsyncSync, mkdirSync, openSync, truncateSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import lockfile from 'proper-lockfile'
-import { catalog, designs, gifts } from '../contracts/support'
+import { catalog, designs, gifts, powerRules } from '../contracts/support'
 import type { Design, GiftInput, Side, SupportCue, SupportView } from '../contracts/support'
 import { localIdentity } from '../contracts/progress'
 
@@ -188,7 +188,7 @@ export class Support {
     if(grant)applyPower(row.design,team,row.count)
     this.refresh();this.advance(ctx)
     if(ctx.powered && row.closed)return grant
-      ? gifts[row.design].emoji+' ×'+row.count+' · '+team+(ctx.closing?' · reservado para la revancha':' · poder aplicado')
+      ? gifts[row.design].emoji+' ×'+row.count+' · '+team+(ctx.closing?' · reservado para la revancha':' · poder aplicado')+' · '+powerRules[row.design]+' por unidad'
       : 'Contabilizado sin poder · '+(ctx.paused?'partida en pausa':team==='neutral'?'sin equipo':'fuera de ventana')
     return row.closed?'Apoyo registrado · '+row.count+' · '+row.side:'Combo pendiente ×'+row.partial
   }

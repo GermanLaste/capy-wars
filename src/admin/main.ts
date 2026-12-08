@@ -1,3 +1,4 @@
+import {bosses,bossKinds} from '../contracts/boss'
 import {applyTheme,theme} from '../contracts/tema'
 import './style.css'
 import './produccion.css'
@@ -9,6 +10,9 @@ import { profile } from '../contracts/progress'
 applyTheme()
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
+const bossSelect=el('boss-kind') as HTMLSelectElement
+for(const key of bossKinds)bossSelect.add(new Option(bosses[key].name+' · '+bosses[key].ability,key))
+el('boss-start').onclick=async()=>{if(await send('ensayo',{scene:'jefes',boss:bossSelect.value}))input('alias').value='Capi 1'}
 const giftSelect=el('design') as HTMLSelectElement
 for(const design of designs){
   const gift=gifts[design], option=new Option(gift.emoji,design)
@@ -19,7 +23,7 @@ for(const design of designs){
 let token='', online=false, busy=false, state:Snapshot|undefined
 function feedback(text:string,error=false){el('feedback').textContent=text;el('feedback').classList.toggle('error',error)}
 function buttons(){
-  for (const id of ['read','skip','clear','voice','gift','partial','repeat','cheer','aliases','effects','music','hits','demo-even','demo-powers']) {
+  for (const id of ['read','skip','clear','voice','gift','partial','repeat','cheer','aliases','effects','music','hits','demo-even','demo-powers','boss-start']) {
     const requiresRunning = id==='read' || id==='cheer'
     const control=el(id) as HTMLButtonElement
     control.disabled=(id==='repeat' && !lastGift) || !online || !token || busy || (requiresRunning && !!state?.paused)
@@ -62,6 +66,7 @@ async function send(path:string,payload:object){
     if(result.status===403){await authenticate();result=await post()}
     const data=await result.json()
     feedback(data.text,!result.ok)
+    if(path==='studio' && 'action' in payload && payload.action==='gift')el('gift-result').textContent=data.text
     if (result.ok && (path==='command' || path==='rehearse')) await readProfile()
     return result.ok
   }catch{feedback('Se interrumpió la conexión con el juego.',true)}
@@ -154,7 +159,8 @@ async function gift(partial:boolean){
   const source=streak??{alias:input('alias').value.trim(),design:giftSelect.value as Design,id:crypto.randomUUID(),count:1}
   const event={action:'gift',alias:source.alias,count:Number(input('roses').value),eventId:crypto.randomUUID(),
     streak:source.id,giftId:gifts[source.design].id,design:source.design,stage:partial?'partial':'final'}
-  if(!studioAction.safeParse(event).success){feedback('Revisá el alias y elegí entre 1 y 99 unidades.',true);return}
+  if(state.giftsPowered!==undefined)Object.assign(event,{testTeam:input('gift-team').value})
+  if(!studioAction.safeParse(event).success){el('gift-result').textContent='Revisá el alias y la cantidad (1–99).';feedback('Revisá el alias y elegí entre 1 y 99 unidades.',true);return}
   // A retry after a lost response must use the same streak, even after reloading.
   streak={...source,count:event.count}
   saveDraft()
@@ -187,12 +193,17 @@ async function updateGiftList(){
 el('gift-summary').ontoggle=()=>{if((el('gift-summary') as HTMLDetailsElement).open)void updateGiftList()}
 let logId=-1
 connect(s=>{
+  el('boss-demo').hidden=!s.pilot||s.giftsPowered===undefined
+  if(s.bossKind)el('croc').textContent='Adelantar '+bosses[s.bossKind].name.toLowerCase()
   el('demo-program').hidden=!s.pilot
   el('demo-powers').hidden=!s.powersAvailable
   el('demo-even').hidden=!s.pilot||!s.support?.available
+  el('gift-target').hidden=s.giftsPowered===undefined
+  el('gift-mode').textContent=s.giftsPowered?'Los regalos activan poderes. Si el alias ya entró, se usa el equipo de su personaje.':'Escena de reconocimiento · festejos visuales'
+  if(state?.studio?.session!==s.studio?.session)el('gift-result').textContent=''
   for(const option of Array.from(giftSelect.options)){
     const key=option.value as Design
-    const title=gifts[key].name+' · '+(s.pilot==='poderes'?powerRules[key]:gifts[key].effect)
+    const title=gifts[key].name+' · '+((s.giftsPowered??(s.pilot==='poderes'))?powerRules[key]:gifts[key].effect)
     if(option.title!==title){option.title=title;option.setAttribute('aria-label',title)}
     option.disabled=!(s.support?.available??designs.slice(0,4)).includes(option.value as Design)
     option.hidden=option.disabled

@@ -2,6 +2,8 @@ import {applyTheme,theme} from '../contracts/tema'
 import Phaser from 'phaser'
 import './style.css'
 import { renderProgram } from './programa'
+import {bossKinds,bosses,type BossKind} from '../contracts/boss'
+import {drawBossAttack} from './boss'
 import { drawGift } from './regalos-mapa'
 import { renderStudio, disconnectStudio, manualBroadcast } from './studio'
 import { center, teams, orders, names, roleHealth, type Snapshot, type Unit } from '../contracts/arena'
@@ -20,6 +22,7 @@ let latest: Snapshot | undefined
 let welcome: { unit: Unit, until: number } | undefined
 let noticeKey = ''
 function announcement(s: Snapshot) {
+  const enemy=bosses[s.bossKind??'croc'].name
   let kind = '', title = '', caption = '', icon = 'orange'
   if (s.paused) {
     kind = 'pause'; caption = 'ESTANQUE'; title = 'Ronda en pausa'
@@ -36,16 +39,21 @@ function announcement(s: Snapshot) {
   } else if(s.legacyBoss && s.croc.phase==='active'){
     kind='croc';icon='croc';title='¡Derriben al jefe!';caption='TREGUA · !SALPICAR'
   } else if (s.croc.phase === 'warning') {
-    kind = 'croc'; icon = 'croc'; title = '¡INVASIÓN DEL COCODRILO!'
+    kind = 'croc'; icon = s.bossKind??'croc'; title = '¡'+enemy.toUpperCase()+' A LA VISTA!'
     caption = 'SALPICÁ POR TU EQUIPO EN ' + clock(s.croc.seconds)
   } else if (s.croc.phase === 'active') {
-    kind='croc'; icon='croc'; title='¿Quién espanta al cocodrilo?'
-    caption='!SALPICAR · '+clock(s.croc.seconds)
+    kind='croc'; icon=s.bossKind??'croc'; title=s.boss?enemy+' en combate':'¿Quién espanta al cocodrilo?'
+    caption=(s.boss?'TROPAS ATACANDO · ':'')+'!SALPICAR · '+clock(s.croc.seconds)
   } else if (s.croc.winner && s.croc.seconds>0) {
     icon=s.croc.winner; kind='croc'; title=names[s.croc.winner]+' ganan Guardia'
     caption=s.tactics.effects[s.croc.winner] ? '🛡 GUARDIA · '+s.croc.seconds+' S' : 'GUARDIA EN EL DEPÓSITO'
+  } else if(s.boss?.phase==='active'){
+    kind='croc';icon=s.boss.kind;title=enemy+' en combate';caption=bosses[s.boss.kind].ability.toUpperCase()
+  } else if(s.boss?.finishedAt && s.time-s.boss.finishedAt<3){
+    kind='croc';icon=s.boss.kind;title=enemy+(s.boss.phase==='defeated'?' · victoria':' se sumergió')
+    caption=s.boss.phase==='defeated'?'NARANJAS POR DAÑO':'FIN DE LA INVASIÓN'
   } else if (['escaped','tied'].includes(s.croc.phase) && s.croc.seconds>0) {
-    kind='croc'; icon='croc'; title='El cocodrilo escapó'
+    kind='croc'; icon='croc'; title=enemy+' se retiró'
     caption=s.croc.phase==='tied' ? 'EMPATE DE SALPICONES' : 'TIEMPO AGOTADO'
   } else if (s.tactics.open) {
     kind='vote'; title='!guardia · !atajo · !impulso'; caption='VOTÁ POR TU EQUIPO · '+s.tactics.seconds+' S'
@@ -66,7 +74,7 @@ function announcement(s: Snapshot) {
     noticeKey = key
     box.dataset.kind = kind
     const img = find('notice-icon') as HTMLImageElement
-    img.src = icon==='capi'||icon==='ganso'?theme[icon].portrait:icon==='croc'?'/croc.png':'/orange-portrait.png'
+    img.src = icon==='capi'||icon==='ganso'?theme[icon].portrait:bossKinds.includes(icon as BossKind)?'/'+icon+'.png':'/orange-portrait.png'
     box.classList.remove('pop')
     if (kind && !reduced.matches) { void box.offsetWidth; box.classList.add('pop') }
   }
@@ -92,13 +100,14 @@ class Pond extends Phaser.Scene {
   private round = -1
   private lastTime = -1
   private ink!: Phaser.GameObjects.Graphics
+  private bossInk!:Phaser.GameObjects.Graphics
   private giftInk!: Phaser.GameObjects.Graphics
 
   preload() {
     for (const order of orders) this.load.image(order,'/orden-'+order+'.png')
     this.load.image('pond',theme.map)
     this.load.image('orange','/orange-portrait.png')
-    this.load.image('croc','/croc.png')
+    for(const kind of bossKinds)this.load.image(kind,'/'+kind+'.png')
     for (const team of teams) for (const tier of ['warrior','legendary'])
       this.load.image(team+tier,theme[team].sprites+'-'+tier+'.png')
     for (const team of teams) for (const role of ['guardian','runner','skirmisher'])
@@ -116,6 +125,7 @@ class Pond extends Phaser.Scene {
         this.crowdSeats.push({image,team,restY:y})
       }
     }
+    this.bossInk=this.add.graphics().setDepth(717)
     this.ink = this.add.graphics().setDepth(719)
     this.giftInk = this.add.graphics().setDepth(718)
     this.cameras.main.setZoom(1.53).centerOn(center.x,center.y)
@@ -133,12 +143,22 @@ class Pond extends Phaser.Scene {
     }
   }
   private drawCrocodile(s: Snapshot) {
-    const visible = s.croc.phase === 'warning' || s.croc.phase === 'active'
+    const b=s.boss
+    const visible=b?b.phase==='active'||b.phase==='warning':s.croc.phase==='warning'||s.croc.phase==='active'
+    const kind=b?.kind??'croc'
+    this.bossInk.clear()
+    if(b)drawBossAttack(this.bossInk,b,s.time,reduced.matches||s.studio?.effectsEnabled===false)
     if (!this.crocodile && visible) {
-      this.crocodile=this.add.image(center.x,center.y,'croc').setOrigin(.5,.84)
+      this.crocodile=this.add.image(center.x,center.y,kind).setOrigin(.5,.84)
         .setDisplaySize(88,88).setDepth(center.y+.5)
     }
     this.crocodile?.setVisible(visible)
+    if(this.crocodile && visible){
+      const impact=b && b.phase==='active' && b.zones.length && s.time>=b.impact && !reduced.matches && s.studio?.effectsEnabled!==false
+      this.crocodile.setTexture(kind).setDisplaySize(88,kind==='croc'?88:68)
+      const dash=impact&&kind==='shark'&&b?Math.sin(2*Math.PI*(s.time-b.impact))*42:0
+      this.crocodile.setPosition(center.x+dash,center.y+(impact?3:0))
+    }
     const splash=s.croc.splash
     if (splash && s.time-splash.at<.7) this.crocodile?.setTint(colors[splash.team])
     else this.crocodile?.clearTint()
@@ -340,12 +360,19 @@ connect(s => {
   controlTime.hidden = s.phase!=='disputar'
   set('control-time',s.legacyBoss?(croc==='active'?'CONTROL EN PAUSA':activeControl?'+1 PUNTO/S':'') : s.pressure.capi+' / '+s.pressure.ganso+(activeControl?' · +1 PUNTO/S':' · SIN PUNTO'))
   const bossStatus=find('boss-status')
-  bossStatus.hidden=!['warning','active'].includes(croc)
-  find('team-meters').hidden=!!s.legacyBoss
-  find('shared-boss').hidden=!s.legacyBoss
-  if(s.legacyBoss){
+  const b=s.boss, enemy=bosses[s.bossKind??'croc'].name
+  bossStatus.dataset.encounter=b?'true':'false'
+  bossStatus.hidden=b?!['warning','active'].includes(b.phase):!['warning','active'].includes(croc)
+  const portrait=bossStatus.querySelector('img')!
+  const src='/'+(b?.kind??'croc')+'.png'
+  if(portrait.getAttribute('src')!==src)portrait.src=src
+  set('boss-name',b?enemy+' · '+b.hp+'/'+b.maxHp+' PV':'Salud del cocodrilo')
+  set('boss-skill',b && b.phase==='active'?(b.zones.length?(s.time<b.impact?'AVISO · ':'IMPACTO · ')+bosses[b.kind].ability:'Atacan ambos equipos'):'Invasión inminente')
+  find('team-meters').hidden=!!s.legacyBoss||!!b
+  find('shared-boss').hidden=!s.legacyBoss&&!b
+  if(b||s.legacyBoss){
     const meter=find('shared-meter') as HTMLProgressElement
-    meter.max=s.legacyBoss.maxHealth||1;meter.value=s.legacyBoss.health
+    meter.max=b?.maxHp??s.legacyBoss?.maxHealth??1;meter.value=b?.hp??s.legacyBoss?.health??0
   }
   find('order-stock').hidden=!!s.legacyBoss
   for (const team of teams) {
@@ -356,16 +383,16 @@ connect(s => {
   }
   const rematchHint = s.autoRematch ? 'Tu personaje vuelve · Elegí otro bando para cambiar' : 'Para cambiar de bando, elegí el otro equipo ahora'
   set('order-stock',closing?rematchHint:'Órdenes '+s.tactics.stock.capi+' / '+s.tactics.stock.ganso+(s.cheers?'　·　!alentar '+s.cheers.capi+' / '+s.cheers.ganso:''))
-  const eventTimer = croc === 'scheduled' ? 'COCODRILO EN '+clock(s.croc.seconds)
+  const eventTimer = b?.phase==='active'?enemy.toUpperCase()+' · '+clock(Math.max(0,Math.ceil(b.end-s.time))):croc === 'scheduled' ? enemy.toUpperCase()+' EN '+clock(s.croc.seconds)
     : croc === 'warning' ? 'INVASIÓN EN '+clock(s.croc.seconds)
     : croc === 'active' ? 'INVASIÓN · '+clock(s.croc.seconds)
-    : croc === 'defeated' ? 'COCODRILO DERROTADO'
-    : croc === 'escaped' ? 'COCODRILO ESCAPÓ'
+    : croc === 'defeated' ? enemy.toUpperCase()+' · FIN'
+    : croc === 'escaped' ? enemy.toUpperCase()+' · FIN'
     : s.rain.phase === 'scheduled' || s.rain.phase === 'warning'
       ? 'LLUVIA EN '+clock(s.rain.seconds)
       : s.rain.phase === 'active' ? 'LLUVIA · '+clock(s.rain.seconds) : 'LLUVIA · FINALIZADA'
-  set('event-timer',s.phase==='celebrar' ? 'REVANCHA · '+({rain:'LLUVIA',croc:'COCODRILO',slice:'GAJO'}[s.nextEvent??(s.roundId%2?'croc':'rain')]) :
-    s.slice ? (s.slice.phase==='finished'?'GAJO · FINALIZADO':('GAJO '+direction+' '+clock(s.slice.seconds))) : croc==='tied' ? 'SALPICÓN EMPATADO' : eventTimer)
+  set('event-timer',s.phase==='celebrar' ? 'REVANCHA · '+({rain:'LLUVIA',croc:'JEFE',slice:'GAJO'}[s.nextEvent??(s.roundId%2?'croc':'rain')]) :
+    s.slice ? (s.slice.phase==='finished'?'GAJO · FINALIZADO':('GAJO '+direction+' '+clock(s.slice.seconds))) : croc==='tied' && b?.phase!=='active' ? 'SALPICÓN EMPATADO' : eventTimer)
   announcement(s)
 },status => {
   set('mode',status ? (manualBroadcast?'PARTIDA LOCAL · CHAT MANUAL':'MODO PRUEBA') : 'RECONECTANDO')

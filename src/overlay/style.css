@@ -182,3 +182,11 @@ h1 b { color:#ffd15e }
 #chat-bursts { position:absolute;left:3.4%;top:28%;z-index:2;display:grid;justify-items:start;gap:.7cqw;pointer-events:none;transform:rotate(-6deg);transform-origin:left center }
 #chat-bursts b { background:#142e31;color:#ffefb8;border-left:.7cqw solid #ffac69;padding:.65cqw 1.2cqw;font:normal 3cqw/1.15 Silkscreen,monospace }
 #power-label { grid-column:1/-1;font:700 2.5cqw/1.25 "Segoe UI",sans-serif;letter-spacing:.08em;color:#ffdc8c }
+#shared-boss progress { grid-column:1/-1 }
+#shared-boss #boss-skill {white-space:normal;text-align:right}
+#boss-status[data-encounter=true] {left:3%;top:27%;width:65%;transform:none;background:#123e39;color:#ffefcf}
+#boss-status[data-encounter=true] #shared-boss {grid-template-columns:1fr;gap:.4cqw}
+#boss-status[data-encounter=true] #boss-name {font-size:3cqw;line-height:1.15}
+#boss-status[data-encounter=true] #boss-skill {font-size:2.5cqw;text-align:left;color:#ffe299}
+#boss-status[data-encounter=true] progress {accent-color:#85db9c;height:1.7cqw}
+#field:has(#boss-status[data-encounter=true]:not([hidden])) #chat-bursts {top:35%}

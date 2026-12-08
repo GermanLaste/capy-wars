@@ -14,6 +14,7 @@ export const gifts = {
   drum:{id:'sim-tambor',emoji:'🥁',art:'🥁',name:'Tambor',effect:'Los tambores dibujan ondas',seconds:2}
 } satisfies Record<Design,{id:string,emoji:string,art:string,name:string,effect:string,seconds:number}>
 export const giftFields={
+  testTeam:z.enum(['capi','ganso']).optional(),
   source:z.literal('simulator').optional(),version:z.literal(1).optional(),
   eventId:z.string().uuid(), count:z.number().int().min(1).max(99),
   giftId:z.string().min(1).max(64).optional(),participant:z.string().uuid().optional(), streak:z.string().uuid().optional(),

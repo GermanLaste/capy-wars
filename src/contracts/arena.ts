@@ -49,6 +49,9 @@ export type Snapshot = {
   lastPower?:import('./support').Grant
   pilot?:string
   powersAvailable?:boolean
+  giftsPowered?:boolean
+  boss?:import('./boss').BossState
+  bossKind?:import('./boss').BossKind
   program?:ProgramView
   legacyBoss?: {health:number,maxHealth:number}
   studio?: StudioState

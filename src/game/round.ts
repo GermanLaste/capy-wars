@@ -1,3 +1,5 @@
+import { bossKinds,bosses,type BossState,type BossKind } from '../contracts/boss'
+import { createBoss,fightBoss } from './boss'
 import type { Design, Grant } from '../contracts/support'
 import settings from '../../config/game.json'
 import { localIdentity, profile, qualifyingSeconds } from '../contracts/progress'
@@ -128,6 +130,8 @@ export class Round {
   private crocEndAt = 0
   private splashers = new Set<string>()
   private crocResolvedUntil = 0
+  bossKind:BossKind='croc'
+  boss?:BossState
   croc: Snapshot['croc'] = event('unavailable')
   evolutions: Snapshot['evolutions'] = []
   progressMessage = ''
@@ -170,6 +174,8 @@ export class Round {
     this.controlSeconds = 0
     this.nextRole = zeros()
     this.winner = null
+    this.boss=undefined
+    this.bossKind=bossKinds[Math.floor((this.roundId-1)/rotation.length)%bossKinds.length]
     this.eventType = rotation[(this.roundId-1)%rotation.length]
     this.cheers=zeros();this.supporters.clear();this.redundantDamage=0
     this.rainStart = settings.rainAtBattleSecond
@@ -286,10 +292,11 @@ export class Round {
       population[actor.team]++
       this.roster.add(actor.id)
     }
+    this.boss=createBoss(this.bossKind,this.time+startAt-this.elapsed/settings.tickHz,this.actors.size)
     this.croc = event('warning')
     this.croc.seconds = settings.crocWarning
     for (const team of teams) this.croc.goals[team] = Math.max(1,Math.ceil(population[team]/settings.crocParticipantsPerSplash))
-    this.note('Se acerca el cocodrilo. ¡Prepará el salpicón de tu bando!')
+    this.note(bosses[this.bossKind].name+' a la vista. ¡Prepará el salpicón!')
   }
   private crocTick() {
     const battleTime = this.phase === 'preparar'
@@ -322,8 +329,8 @@ export class Round {
       this.croc.seconds = settings.effectSeconds
       if (winner) {
         this.activate(winner,'guardia')
-        this.note(names[winner]+' ganan la Guardia del cocodrilo.',winner)
-      } else this.note(winners.length ? 'Salpicón empatado. El cocodrilo escapó.' : 'El cocodrilo escapó.')
+        this.note(names[winner]+' ganan Guardia por salpicones.',winner)
+      } else this.note(winners.length ? 'Salpicón empatado.' : 'Terminó el desafío de salpicones.')
       return
     }
     if (['defeated','escaped','tied'].includes(this.croc.phase))
@@ -331,13 +338,17 @@ export class Round {
   }
   splash(alias: string,id=localIdentity(alias)) {
     if (this.paused) return {status:'paused',text:'La ronda está en pausa.'}
-    if (this.croc.phase !== 'active') return {status:'inactive',text:'Esperá a que el cocodrilo entre al islote.'}
+    if (this.croc.phase !== 'active') return {status:'inactive',text:'Esperá a que se abra el salpicón en la invasión.'}
     const actor = this.actors.get(id)
     if (!actor) return {status:'unjoined',text:'Primero entrá con !capi o !ganso.'}
     if (!this.roster.has(actor.id)) return {status:'late',text:'Entraste después del aviso. Seguí disputando el islote.'}
     if (this.splashers.has(actor.id)) return {status:'existing',text:'Ya salpicaste en esta invasión.'}
     this.splashers.add(actor.id)
     const count = ++this.croc.hits[actor.team]
+    if(this.boss?.phase==='active'){
+      this.boss.hp=Math.max(0,this.boss.hp-3)
+      this.boss.damageBy[actor.team]+=3
+    }
     this.croc.splash = {alias,team:actor.team,at:this.time,x:actor.x,y:actor.y,count}
     const text = alias+' salpicó por '+names[actor.team]+'.'
     this.note(text,actor.team)
@@ -445,6 +456,15 @@ export class Round {
   }
   private move(a:Actor, target?:OrangeDrop, pickups?:Map<OrangeDrop,Actor>) {
     if (a.downUntil > this.time || a.marchAt > this.time) return
+    if(this.boss?.phase==='active'){
+      const dx=center.x+a.lane*1.9-a.x,dy=center.y+(a.team==='capi'?1:-1)*(7+Math.abs(a.lane))-a.y
+      const distance=Math.hypot(dx,dy)
+      if(distance){
+        const step=Math.min(distance,this.stride(a))
+        a.x+=dx/distance*step;a.y+=dy/distance*step
+      }
+      return
+    }
     let x=a.spotX+(this.objectiveX-center.x), y=a.spotY
     const fruit=a.route==='out' ? target : undefined
     if (fruit) { x=fruit.x; y=fruit.y }
@@ -474,16 +494,19 @@ export class Round {
       }
       return
     }
-    const effect=this.tactics.effects[a.team]
-    let bonus=0
-    if (effect && effect.until>this.time && effect.ids.includes(a.id))
-      bonus=effect.order==='atajo' ? settings.shortcutSpeed : effect.order==='impulso' ? settings.impulseSpeed : 0
-    const wave=this.timers.wave[a.team]>this.time?1.5:1
-    const storm=this.timers.storm[a.team]>this.time?0.5:1
-    const step=Math.min(distance,speed[a.role]*(1+bonus)*wave*storm/settings.tickHz)
+    const step=Math.min(distance,this.stride(a))
     a.x += dx / distance * step
     a.y += dy / distance * step
     if (Math.abs(dx) > 1) a.facing = Math.sign(dx)
+  }
+  private stride(a:Actor){
+    const effect=this.tactics.effects[a.team]
+    let bonus=0
+    if(effect && effect.until>this.time && effect.ids.includes(a.id))
+      bonus=effect.order==='atajo'?settings.shortcutSpeed:effect.order==='impulso'?settings.impulseSpeed:0
+    const wave=this.timers.wave[a.team]>this.time?1.5:1
+    const storm=this.timers.storm[a.team]>this.time?0.5:1
+    return speed[a.role]*(1+bonus)*wave*storm/settings.tickHz
   }
   private attackTarget(actor: Actor, present: Actor[], hits?:Map<Actor,number>) {
     let target: Actor | undefined
@@ -519,7 +542,7 @@ export class Round {
       this.score[this.control]++
       this.controlSeconds = this.control === previousControl ? this.controlSeconds + 1 : 1
     } else this.controlSeconds = 0
-    if (this.elapsed % (settings.tickHz * 2)) return
+    if (this.boss?.phase==='active' || this.elapsed % (settings.tickHz * 2)) return
     const hits = new Map<Actor, number>()
     for (const a of present) {
       const target = this.attackTarget(a, present,hits)
@@ -554,6 +577,17 @@ export class Round {
     this.elapsed++
     if (this.phase !== 'celebrar') this.crocTick()
     if (this.phase === 'disputar') {
+      if(this.boss){
+        const before=this.boss.phase
+        fightBoss(this.boss,this.time,this.actors.values(),(a,n)=>this.damage(a,n),a=>this.timers.drum[a.team]>this.time?2:1)
+        if(before==='active' && this.boss.phase!=='active')this.boss.finishedAt=this.time
+        if(before==='active' && this.boss.phase==='defeated'){
+          const dealt=this.boss.damageBy
+          for(const team of teams)if(dealt[team]>=dealt[team==='capi'?'ganso':'capi'])this.deposit(team,dealt.capi===dealt.ganso?1:2)
+          this.note(bosses[this.boss.kind].name+' fuera de combate · recompensa en naranjas')
+          if(this.croc.phase==='active'){this.croc.phase='defeated';this.croc.seconds=0}
+        }
+      }
       this.rainTick()
       this.moveAll()
       this.tacticsTick()
@@ -575,6 +609,7 @@ export class Round {
   snapshot(): Snapshot {
     const recentFalls=this.knockouts.filter(k=>this.time-k.at<0.6)
     return { seq: ++this.seq, roundId: this.roundId, phase: this.phase, eventType:this.eventType, autoRematch:true,
+      boss:this.boss?structuredClone(this.boss):undefined,bossKind:this.eventType==='croc'?this.bossKind:undefined,
       nextEvent:rotation[this.roundId%rotation.length],slice:this.slice,cheers:{...this.cheers},
       left: Math.ceil(period[this.phase] - this.elapsed / settings.tickHz),
       time: this.time, paused: this.paused, score: { ...this.score }, oranges: { ...this.oranges },

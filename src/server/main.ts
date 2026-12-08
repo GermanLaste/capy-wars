@@ -1,3 +1,4 @@
+import {bossKinds,bosses} from '../contracts/boss'
 import Fastify from 'fastify'
 import project from '../../package.json'
 import files from '@fastify/static'
@@ -74,19 +75,20 @@ function step() {
   return settle()
 }
 let studio = new Studio()
-let scene: 'revancha' | 'ola' | 'bandera' | 'orden' | 'gajo' | 'libre' | 'programa' | 'parejo' | 'poderes' = 'libre'
+let scene: 'revancha' | 'ola' | 'bandera' | 'orden' | 'gajo' | 'libre' | 'programa' | 'parejo' | 'poderes' | 'jefes' = 'libre'
+const powersEnabled=()=>scene==='poderes'||scene==='libre'||scene==='parejo'||scene==='jefes'
 function context(side:Side='neutral'){
   return {run:broadcastId,round:round.roundId,side,paused:round.paused,effects:studio.snapshot().effectsEnabled,
     afterPlay:round.phase==='celebrar' || round.croc.seconds>0 && ['defeated','escaped','tied'].includes(round.croc.phase) || round.tactics.resultUntil>round.time,
-    powered:scene==='poderes',closing:round.phase==='celebrar',paired:scene==='ola'||scene==='bandera'}
+    powered:powersEnabled(),closing:round.phase==='celebrar',paired:scene==='ola'||scene==='bandera'}
 }
 function receiveGift(input:GiftInput){
   const actor=round.actors.get(identity(input.alias,input.participant))
   const ambiguous=!input.participant && actor && [...round.actors.values()].some(u=>u.id!==actor.id && localIdentity(u.alias)===localIdentity(input.alias))
-  return support.gift(input,context(ambiguous?'neutral':actor?.team),
+  return support.gift(input,context(ambiguous?'neutral':actor?.team??input.testTeam),
     (design,team,count)=>both(r=>r.applyPower(design,team,count)))
 }
-const snapshot = () => publicSnapshot({...round.snapshot(),program:program.snapshot(round,!!studio.snapshot().aliasesHidden),progressMessage:round.progressMessage||support.warning||program.warning,studio:studio.snapshot(),support:support.snapshot(),...(pilotEnabled ? {pilot:scene,powersAvailable:true} : {})}, session)
+const snapshot = () => publicSnapshot({...round.snapshot(),giftsPowered:powersEnabled(),program:program.snapshot(round,!!studio.snapshot().aliasesHidden),progressMessage:round.progressMessage||support.warning||program.warning,studio:studio.snapshot(),support:support.snapshot(),...(pilotEnabled ? {pilot:scene,powersAvailable:true} : {})}, session)
 const app = Fastify({ bodyLimit: 2048 })
 const connections = new WebSocketServer({ noServer: true, maxPayload: 1024 })
 app.addHook('onRequest', async (req, res) => {
@@ -178,7 +180,7 @@ if (pilotEnabled) {
     app.get('/ensayo/'+effect+'.webm',async (_req,res)=>res.redirect('/media/tribuna/'+effect+'.webm'))
   }
   app.post('/api/ensayo',async (req,res)=>{
-    const parsed=z.object({scene:z.enum(['revancha','ola','bandera','orden','gajo','libre','programa','parejo','poderes'])}).safeParse(req.body)
+    const parsed=z.object({scene:z.enum(['revancha','ola','bandera','orden','gajo','libre','programa','parejo','poderes','jefes']),boss:z.enum(bossKinds).optional()}).safeParse(req.body)
     if (!parsed.success) return res.code(400).send({text:'Escena desconocida.'})
     if(parsed.data.scene==='gajo' && !settings.sliceEnabled)return res.code(409).send({text:'El gajo está apagado en la configuración.'})
     scene=parsed.data.scene
@@ -217,9 +219,14 @@ if (pilotEnabled) {
       if(!settle())return res.code(503).send({text:round.progressMessage})
       while(round.roundId===1)round.tick()
       for(let i=0;i<settings.preparation*settings.tickHz;i++)round.tick()
-    }else if(scene==='parejo'||scene==='poderes'){
+    }else if(scene==='parejo'||scene==='poderes'||scene==='jefes'){
       for(let i=1;i<=5;i++){
         round.join('Capi '+i,'capi');round.join('Ganso '+i,'ganso')
+      }
+      if(scene==='jefes'){
+        while(round.roundId===1)round.tick()
+        round.bossKind=parsed.data.boss??'croc'
+        while(round.time<(settings.preparation+settings.battle+settings.celebration)+settings.preparation+settings.crocAtBattleSecond-settings.crocWarning)round.tick()
       }
     }else if(scene!=='libre'){
       addTeams()
@@ -232,7 +239,7 @@ if (pilotEnabled) {
       const start=scene==='revancha' ? 103 : scene==='gajo' ? 288 : scene==='orden' ? 80 : 170
       while(round.time<start)round.tick()
     }
-    support.record({type:'preset',scene,tick:round.ticks,round:round.roundId,run:broadcastId,seed:round.seed})
+    support.record({type:'preset',scene,boss:scene==='jefes'?round.bossKind:undefined,tick:round.ticks,round:round.roundId,run:broadcastId,seed:round.seed})
     return {text:'Escena lista.',scene}
   })
 }
@@ -275,8 +282,8 @@ app.post('/api/control', async (req,res) => {
   const { action } = result.data
   support.record({type:'control',run:broadcastId,round:round.roundId,tick:round.ticks,action})
   if (action === 'croc') {
-    if (!both(r=>r.callCrocodile())) return res.code(409).send({ text: 'La invasión está disponible solo en una ronda de cocodrilo sin pausar.' })
-    return { text: '¡El cocodrilo invade el islote!' }
+    if (!both(r=>r.callCrocodile())) return res.code(409).send({ text: 'La invasión está disponible en una ronda de jefe sin pausar.' })
+    return { text: bosses[round.bossKind].name+' se acerca al islote.' }
   }
   if (action === 'rain') {
     if (!both(r=>r.callRain())) return res.code(409).send({ text: 'Esperá una ronda en disputa con la lluvia disponible.' })

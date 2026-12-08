@@ -121,7 +121,7 @@ function editorial(s:Snapshot):keyof typeof script|''{
   if(p?.desk)return p.focus
   if(s.phase==='celebrar'&&s.winner)return s.winner
   if(s.tactics.open)return 'orden'
-  if(s.croc.phase==='warning')return 'cocodrilo'
+  if(s.croc.phase==='warning'&&(!s.bossKind||s.bossKind==='croc'))return 'cocodrilo'
   if(s.rain.phase==='warning')return 'lluvia'
   if(s.slice?.phase==='warning')return 'gajo'
   return ''
@@ -181,7 +181,7 @@ export function renderStudio(s:StudioState|undefined, paused:boolean, support?:S
   const rail=node('gift-rail')
   const design=cue?.design
   const available=support?.available??designs.slice(0,4)
-  const powered=arena?.pilot==='poderes'
+  const powered=arena?.giftsPowered??(arena?.pilot==='poderes')
   const grant=powered?arena?.lastPower:undefined
   powerLabel.hidden=!powered
   const heading=arena?.phase==='celebrar'?'PODER PARA LA REVANCHA':'GUERRA DE REGALOS'
