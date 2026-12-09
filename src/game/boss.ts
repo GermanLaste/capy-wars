@@ -2,9 +2,12 @@ import {center, type Unit} from '../contracts/arena'
 import {bosses,inZone,type BossState,type BossKind,type Zone} from '../contracts/boss'
 import settings from '../../config/game.json'
 
-export function createBoss(kind:BossKind,start:number,population:number):BossState{
+export function bossHealth(population:number){
   // Two NPCs alone can land at most 34 damage before the invasion ends.
-  const hp=Math.max(35,10+population*6)
+  return Math.max(35,10+population*6)
+}
+export function createBoss(kind:BossKind,start:number,population:number):BossState{
+  const hp=bossHealth(population)
   return {kind,phase:'warning',hp,maxHp:hp,start,end:start+settings.crocDuration,impact:0,cycle:-1,
     damageBy:{capi:0,ganso:0},hitUnits:{capi:0,ganso:0},zones:[],strikes:[],strikeAt:-1}
 }

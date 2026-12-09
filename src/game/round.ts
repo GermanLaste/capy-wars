@@ -1,5 +1,5 @@
 import { bossKinds,bosses,type BossState,type BossKind } from '../contracts/boss'
-import { createBoss,fightBoss } from './boss'
+import { bossHealth,createBoss,fightBoss } from './boss'
 import type { Design, Grant } from '../contracts/support'
 import settings from '../../config/game.json'
 import { localIdentity, profile, qualifyingSeconds } from '../contracts/progress'
@@ -197,7 +197,7 @@ export class Round {
     for (const actor of returning.values()) {
       if (actor.npc || actor.id.startsWith('sim:')) continue
       const choice = this.pending.get(actor.id) ?? actor
-      this.add(actor.id, choice.alias, choice.team, false, choice.team === actor.team ? actor.role : undefined)
+      this.add(actor.id, actor.alias, choice.team, false, choice.team === actor.team ? actor.role : undefined)
       this.pending.delete(actor.id)
     }
     for (const [id, choice] of this.pending) this.add(id, choice.alias, choice.team)
@@ -311,6 +311,7 @@ export class Round {
       return
     }
     if (this.croc.phase === 'warning') {
+      if(this.boss?.phase==='warning')this.boss.hp=this.boss.maxHp=bossHealth(this.actors.size)
       const untilStart = this.crocStartAt-battleTime
       if (untilStart > 0) { this.croc.seconds = Math.ceil(untilStart); return }
       this.croc.phase = 'active'

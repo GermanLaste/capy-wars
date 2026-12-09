@@ -1,11 +1,11 @@
 # Estado de trabajo
 
-**9 de diciembre de 2026 · Parche v0.7.2.** Cocodrilo y medusa hacen 1 PV de daño por impacto. Tiburón y ballena hacen 2. La vida mínima de 35 PV conserva la retirada con solo los dos NPC. El JSON de sesión guarda la especie, el resultado, los PV, la duración y los aportes de la invasión junto al registro de salpicones.
+**9 de diciembre de 2026 · Parche v0.7.3 verificado en OBS.** La arena rota hasta tres etiquetas por bando en las salas llenas y evita encimarlas entre sí y con el HUD. Las 50 identidades de chat conservaron su alias en la revancha, incluida la que cambió de bando. Las 40 altas durante el aviso subieron la vida del cocodrilo de 82 a 322 PV. La vida se fijó al empezar la pelea.
 
-Se compararon 480 invasiones por versión usando las mismas semillas, alias y bandos. En 5 contra 5 hubo 413 bajas por impacto del jefe después del ajuste frente a 779 antes. En Edge vertical se verificaron los cuatro jefes, los regalos por bando, la deduplicación del cierre, la pausa, la recarga durante una invasión y la exportación de su resultado. Pasaron 80 pruebas, el build, los 23 recursos y el diagnóstico. [Prompt ejecutado](PROMPT_BALANCE_Y_PILOTO.md) · [Balance y experimentos con creadores](INVASIONES_Y_ADQUISICION.md)
+OBS grabó a 720 × 1280 y 30 FPS con audio. Se probaron seis votos, seis ovaciones, los ocho tipos de regalo y dos reenvíos del mismo cierre. El ranking incluyó los tres aportantes con más unidades confirmadas. La racha de tres banderas agradeció a Capi 1, sumó seis puntos una vez y los envíos duplicados conservaron el total. Se verificaron Marea durante la invasión y Muelle en la cancha. Pasaron 84 pruebas, el build y la validación de recursos. El video y las capturas locales quedan en `artifacts/obs-live/`. [Reproducir el ensayo](GUIA_RAPIDA.md#simular-un-live-con-50-espectadores)
 
 ## Próximo paso
 
-Probar en OBS el aviso del carril del tiburón y el centro seguro de la ballena con un teléfono. Grabar una jugada de 12 segundos y el cierre de control. Hacer una primera sesión guiada con un anfitrión y registrar tiempo de preparación, dudas y si agenda una segunda prueba. [Guía de la cabina](GUIA_RAPIDA.md)
+Probar la lectura de nombres y del ranking con la interfaz de TikTok superpuesta en un teléfono. Pedir a un anfitrión que siga la cabina y a un grupo pequeño que juegue con chat manual para observar en qué momentos se suman y cuándo piden revancha. [Balance y experimentos con creadores](INVASIONES_Y_ADQUISICION.md)
 
 La conexión con chat y regalos reales sigue pendiente de validar con la cuenta anfitriona. [Plan de piloto](PILOTO_LIVE.md) · [Historial de ensayos en OBS](HISTORIAL_ENSAYOS.md)

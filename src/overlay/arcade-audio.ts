@@ -1,12 +1,17 @@
 import musicUrl from '../../assets/arcade/muelle.ogg?url'
+import invasionUrl from '../../assets/arcade/marea.ogg?url'
 import impactUrl from '../../assets/arcade/impacto.ogg?url'
 import type { Snapshot } from '../contracts/arena'
 
-const music = new Audio(musicUrl)
-music.loop=true
-music.preload='none'
+const [music,invasion]=[musicUrl,invasionUrl].map(url=>{
+  const track=new Audio(url)
+  track.loop=true
+  track.preload='none'
+  return track
+})
 const voices=Array.from({length:4},()=>{const v=new Audio(impactUrl);v.preload='none';return v})
-let lastTime=-1, session='', round=-1, wantsMusic=false
+let lastTime=-1, session='', round=-1
+let activeMusic:HTMLAudioElement|undefined
 let timers:ReturnType<typeof setTimeout>[]=[]
 function stopHits(){
   for(const t of timers)clearTimeout(t)
@@ -14,21 +19,23 @@ function stopHits(){
   for(const v of voices)v.pause()
 }
 export function stopArcade(){
-  music.pause();wantsMusic=false
+  activeMusic?.pause();activeMusic=undefined
   stopHits();session='';round=-1;lastTime=-1
 }
 export function arcadeAudio(s:Snapshot, enabled:boolean, speaking:boolean, denied:()=>void){
   const st=s.studio
   const changed=session!==st?.session || round!==s.roundId || s.time<lastTime
   const running=enabled&&!s.paused
-  const requestMusic=running&&!!st?.musicEnabled
-  music.volume=speaking ? .17 : .38
-  if(requestMusic!==wantsMusic){
-    wantsMusic=requestMusic
-    if(requestMusic)void music.play().catch(e=>{
-      if(wantsMusic&&e.name==='NotAllowedError'){wantsMusic=false;denied()}
+  const track=running&&st?.musicEnabled
+    ? s.boss?.phase==='warning'||s.boss?.phase==='active' ? invasion : music
+    : undefined
+  if(track)track.volume=speaking ? .17 : .38
+  if(track!==activeMusic){
+    activeMusic?.pause()
+    activeMusic=track
+    if(track)void track.play().catch(e=>{
+      if(activeMusic===track&&e.name==='NotAllowedError'){activeMusic=undefined;denied()}
     })
-    else music.pause()
   }
   if((changed||!running||!st?.hitsEnabled) && timers.length)stopHits()
   const falls=(s.knockouts??[]).filter(k=>k.at>lastTime)

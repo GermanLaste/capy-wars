@@ -24,6 +24,13 @@ const powerLabel=document.createElement('small')
 powerLabel.id='power-label'
 giftMenu.prepend(powerLabel)
 giftMenu.append(giftGuide)
+const ranking=document.createElement('ol')
+ranking.id='gift-ranking'
+ranking.setAttribute('aria-label','Mayores aportes de la sesión')
+const thanks=document.createElement('p')
+thanks.id='gift-thanks'
+giftMenu.append(ranking,thanks)
+let rankingKey=''
 const bursts=node('chat-bursts')
 let burstKey=''
 for(let i=0;i<5;i++)sparks.append(document.createElement('i'))
@@ -135,6 +142,27 @@ button.onclick=()=>{
 
 export function renderStudio(s:StudioState|undefined, paused:boolean, support?:SupportView, arena?:Snapshot) {
   giftMenu.hidden = !support || manualBroadcast
+  const donors=support?.donors??[]
+  const keyRank=JSON.stringify(donors)
+  if(keyRank!==rankingKey){
+    ranking.replaceChildren(...donors.map(({alias,count},index)=>{
+      const row=document.createElement('li')
+      const name=document.createElement('em')
+      name.textContent=alias;name.title=alias
+      const total=document.createElement('b')
+      total.textContent='×'+count
+      row.append(String(index+1)+'. ',name,total)
+      return row
+    }))
+    rankingKey=keyRank
+  }
+  ranking.hidden=!donors.length
+  const receipt=support?.thanks
+  thanks.hidden=!receipt
+  if(receipt){
+    const text='¡Gracias, '+receipt.alias+'! · Racha ×'+receipt.count
+    if(thanks.textContent!==text)thanks.textContent=text
+  }
   const messages=arena?.chatBursts??[]
   const key=messages.map(entry=>entry.command+' '+entry.count).join('|')
   if(burstKey!==key){

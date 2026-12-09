@@ -6,4 +6,4 @@ El escenario, personajes, accesorios, identidad y estilos son originales de este
 
 Las versiones exactas de los paquetes se registran en `package-lock.json`. Phaser, Fastify, @fastify/static, ws, Zod, Vite, Vitest, tsx y @napi-rs/canvas se distribuyen bajo MIT. TypeScript utiliza Apache-2.0. Las licencias y avisos completos de las dependencias y binarios de terceros acompañan los paquetes instalados. Conservar los avisos correspondientes al distribuir una compilación.
 
-La música de muelle e impacto de baja se sintetizan con la partitura y las envolventes originales de `scripts/componer-arcade.py`. Se distribuyen como Ogg Vorbis en `assets/arcade/`. Para regenerarlos se necesitan Python 3 y FFmpeg. Los emojis los dibuja el sistema del espectador.
+Muelle, Marea y el impacto de baja se sintetizan con partituras y envolventes originales de `scripts/componer-arcade.py`. Se distribuyen como Ogg Vorbis en `assets/arcade/`. Para regenerarlos se necesitan Python 3 y FFmpeg. Los emojis los dibuja el sistema del espectador.

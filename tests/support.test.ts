@@ -18,6 +18,22 @@ const event=(patch:Partial<GiftInput>={}):GiftInput=>({alias:'Luna',eventId:rand
 beforeEach(()=>{dir=mkdtempSync(join(tmpdir(),'capy-tribuna-'));t=40000;ledger=new Support(dir,'sesion',571,()=>t)})
 afterEach(()=>{ledger.close();rmSync(dir,{recursive:true,force:true})})
 describe('Liquidación sintética',()=>{
+  it('ordena aportes confirmados y agradece cada racha grande una vez',()=>{
+    ledger.gift(event({alias:'Mayor',count:5}),ctx)
+    for(const alias of ['Último','Otro','Nuevo'])ledger.gift(event({alias}),ctx)
+    expect(ledger.snapshot().donors[0]).toEqual({alias:'Mayor',count:5})
+    const streak=randomUUID()
+    ledger.gift(event({streak,stage:'partial',count:4}),ctx)
+    expect(ledger.snapshot().thanks).toEqual({alias:'Mayor',count:5})
+    const final=event({streak,count:4})
+    ledger.gift(final,ctx)
+    expect(ledger.snapshot().thanks).toEqual({alias:'Luna',count:4})
+    expect(ledger.snapshot().donors.slice(0,2)).toEqual([{alias:'Mayor',count:5},{alias:'Luna',count:4}])
+    t+=5000
+    ledger.gift({...final,eventId:randomUUID()},ctx)
+    expect(ledger.snapshot().thanks).toBeUndefined()
+    expect(ledger.snapshot().donors[1].count).toBe(4)
+  })
   it('festeja el cierre reciente de un combo largo en la guerra de regalos',()=>{
     const powered={...ctx,powered:true}, streak=randomUUID(), apply=vi.fn()
     ledger.gift(event({streak,design:'wave',stage:'partial'}),powered,apply)

@@ -26,7 +26,7 @@ export const giftSchema=z.object(giftFields)
 export type GiftInput={alias:string} & z.infer<typeof giftSchema>
 export type Side=Team|'neutral'
 export type SupportCue={design:Design,side:Side,start:number,end:number}
-export type SupportView={available?:readonly Design[],session?:string,totals:Record<Side,number>,revision:number,donors:{alias:string,count:number}[],cue:SupportCue|null,partial:number}
+export type SupportView={available?:readonly Design[],session?:string,totals:Record<Side,number>,revision:number,donors:{alias:string,count:number}[],thanks?:{alias:string,count:number},cue:SupportCue|null,partial:number}
 // Rules shown in the paid-power rehearsal, per confirmed gift unit.
 export const powerRules = {
   storm:'Rivales a media velocidad · 4 s',

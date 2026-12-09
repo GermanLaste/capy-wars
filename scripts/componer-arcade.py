@@ -71,6 +71,33 @@ for bar in range(16):
 for i in range(len(music)):
     music[i] *= .60
 render('muelle',music)
+
+# Adaptive invasion loop: original breakbeat, low toms and short synth stabs.
+beat = 60 / 156
+music = array('f',[0]) * round(48*beat*RATE)
+for bar in range(12):
+    base = bar*4*beat
+    root = [38,38,41,36][bar%4]
+    for off in [0,1.5,2.75]:
+        tone(music,base+off*beat,.19,33,.27,16,3.4)
+    for off in [1,3]:
+        percussion(base+off*beat,.14,.18,.04)
+        tone(music,base+off*beat,.09,48,.13,22,1.2)
+    for step in range(8):
+        percussion(base+step*.5*beat,.048,.075 if step%2 else .043,.015)
+    for off, interval in [(0,0),(.75,0),(1.5,12),(2.25,7),(3.25,0)]:
+        tone(music,base+off*beat,.21,root+interval,.17,9)
+    phrase = [(0,62),(.75,65),(1.5,69),(2.5,67)] if bar%2==0 else [(.25,60),(1,64),(2,65),(3.25,62)]
+    for off,note in phrase:
+        tone(music,base+off*beat,.18,note,.12,13)
+        tone(music,base+(off+.375)*beat,.14,note+12,.022,17)
+    if bar%4==3:
+        for off,note in [(2.75,46),(3.25,43),(3.5,41),(3.75,38)]:
+            tone(music,base+off*beat,.13,note,.18,19,1.6)
+for i in range(len(music)):
+    music[i] *= .60
+render('marea',music)
+
 if '--music-only' in sys.argv:
     sys.exit(0)
 # Keep the impact's original noise sequence independent of the score.

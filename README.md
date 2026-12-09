@@ -9,15 +9,16 @@
 
 El juego está pensado para TikTok LIVE. La versión jugable corre en tu PC e incluye un panel para simular el chat, las rachas de Regalos y una multitud de 50 espectadores. La conexión con una cuenta real queda para el piloto. [Estado del proyecto](docs/ESTADO.md)
 
-## Cambios en v0.7.2
+## Cambios en v0.7.3
 
-- Los jefes hacen 1 PV menos de daño por impacto. Cocodrilo y medusa hacen 1 PV, y tiburón y ballena hacen 2 PV. La vida mínima de cada jefe es de 35 PV.
-- **Descargar sesión JSON** incluye el resultado de la invasión. Guarda la especie, el desenlace, los PV finales y máximos, la duración y el aporte de cada bando.
-- En 96 invasiones 5 contra 5 por versión, las bajas por impactos de los jefes bajaron de 779 a 413. [Medición y reproducción](docs/INVASIONES_Y_ADQUISICION.md)
+- **Nicks en la revancha.** Cada personaje conserva su nick dentro de la sesión, incluso si cambia de bando. Con más de 16 unidades, la arena rota hasta tres nombres por equipo cada cuatro segundos y los acomoda para evitar superposiciones.
+- **Vida de los jefes.** Los PV máximos aumentan cuando entran jugadores durante el aviso y quedan fijos al empezar la pelea. Con dos NPC y 50 participantes, el jefe empieza con 322 PV.
+- **Ranking y agradecimientos.** La tribuna muestra los tres mayores aportes confirmados de la sesión. Al cerrar una racha de tres regalos o más, aparece un agradecimiento al nick durante cinco segundos. Los reenvíos del mismo cierre conservan el total.
+- **Música original.** Muelle acompaña la cancha y Marea entra durante el aviso y la pelea del jefe. El volumen de fondo baja durante el relato y la música se detiene en pausa. [Reproducir el ensayo de 50 espectadores](docs/GUIA_RAPIDA.md#simular-un-live-con-50-espectadores)
 
 ## Jugá tu primera ronda
 
-Versión **0.7.2** probada en Windows con Node.js 22.23.4 y npm. Desde la raíz del repositorio, ejecutá:
+Versión **0.7.3** probada en Windows con Node.js 22.23.4 y npm. Desde la raíz del repositorio, ejecutá:
 
 ```sh
 npm ci

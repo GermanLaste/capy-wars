@@ -32,6 +32,7 @@ export class Support {
   private release:()=>void
   private waiting=false
   private view:SupportView={totals:{capi:0,ganso:0,neutral:0},revision:0,donors:[],cue:null,partial:0}
+  private thanks?:{alias:string,count:number,until:number}
   private partialUntil=0
   constructor(root:string,session:string,seed:number,private now=Date.now){
     mkdirSync(root,{recursive:true})
@@ -138,6 +139,7 @@ export class Support {
     const partial=rows.filter(r=>!r.closed && this.now()-r.received<8000).sort((a,b)=>b.received-a.received)[0]
     this.partialUntil=(partial?.received??0)+8000
     this.view={totals,donors:[...donors.values()].reverse(),revision:this.view.revision+1,cue:null,partial:partial?.partial??0}
+    this.leaders=[...this.view.donors].sort((a,b)=>b.count-a.count).slice(0,3)
   }
   export(){
     const diagnostics={partial:0,waiting:0,shown:0,grouped:0,expired:0,muted:0,neutral:0}
@@ -147,9 +149,12 @@ export class Support {
       diagnostics:{...diagnostics,duplicates:this.data.duplicates,rejected:this.data.rejected}}}
   }
   reject(){this.commit({rejected:true})}
+  private leaders:SupportView['donors']=[]
   donors(){return this.view.donors}
   snapshot():SupportView{return {...this.view,available:designs,session:this.data.session,partial:this.now()<this.partialUntil?this.view.partial:0,
-    donors:this.view.donors.slice(0,3),cue:this.cue && this.now()<this.cue.end?this.cue:null}}
+    donors:this.leaders,thanks:this.thanks && this.now()<this.thanks.until ?
+      {alias:this.thanks.alias,count:this.thanks.count}:undefined,
+    cue:this.cue && this.now()<this.cue.end?this.cue:null}}
   record(entry:object){
     this.append(entry,false)
     this.data.history.push(entry)
@@ -185,6 +190,8 @@ export class Support {
     const grant=ctx.powered && applyPower && known && row.closed && team!=='neutral' && !ctx.paused && fresh
     if(grant && change.event)change.event.power={design:row.design,team,count:row.count,targetRound:ctx.round+(ctx.closing?1:0)}
     this.commit({...change,streaks:{[key]:row}})
+    if(known && row.closed && row.count>=3 && fresh && !ctx.paused)
+      this.thanks={alias:row.alias,count:row.count,until:t+5000}
     if(grant)applyPower(row.design,team,row.count)
     this.refresh();this.advance(ctx)
     if(ctx.powered && row.closed)return grant

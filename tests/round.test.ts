@@ -53,12 +53,12 @@ describe('Ronda del estanque',()=>{
     r.join('Mar','ganso','persona-c')
     const original = r.actors.get('persona-b')!
     advance(r,config.preparation+config.battle)
-    r.join('Sol','ganso','persona-a')
+    r.join('Sól','ganso','persona-a')
     r.join('Río','capi','persona-d')
     advance(r,config.celebration)
     expect(r.pending.size).toBe(0)
     expect(r.actors.size).toBe(6)
-    expect(r.actors.get('persona-a')).toMatchObject({team:'ganso',y:spawnY.ganso})
+    expect(r.actors.get('persona-a')).toMatchObject({alias:'Sol',team:'ganso',y:spawnY.ganso})
     expect(r.actors.get('persona-b')).toMatchObject({alias:'Sol',role:original.role,rank:'Guerrero',team:'capi',
       y:spawnY.capi,carrying:false,downUntil:0,born:r.time})
     expect(r.actors.get('persona-d')?.team).toBe('capi')

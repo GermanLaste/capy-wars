@@ -20,7 +20,8 @@ export function publicSnapshot(s:Snapshot,secret:string):Snapshot{
   s.evolutions=s.evolutions.map(item=>({...item,alias:'Hincha'}))
   // Log messages can contain the names of participants from a previous round.
   s.log=[]
-  if(s.support)s.support={...s.support,donors:s.support.donors.map(r=>({...r,alias:'Hincha'}))}
+  if(s.support)s.support={...s.support,donors:s.support.donors.map(r=>({...r,alias:'Hincha'})),
+    thanks:s.support.thanks ? {...s.support.thanks,alias:'Hincha'} : undefined}
   s.studio={...s.studio,gifts:[],comment:null}
   return s
 }

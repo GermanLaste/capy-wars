@@ -110,6 +110,17 @@ h1 b { color:#ffd15e }
 #gift-menu[hidden],#gift-menu span[hidden],#gift-rail[hidden]{display:none}
 #gift-menu span{display:grid;place-items:center;width:9cqw;height:9cqw;font:5.4cqw/1 "Segoe UI Emoji",sans-serif;border-radius:1.6cqw}
 #gift-menu span.on{background:#ffdf90;box-shadow:inset 0 0 0 .4cqw #c18542}
+#gift-ranking {
+  grid-column:1/-1;justify-self:stretch;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:1cqw;margin:.65cqw 0 0;padding:.65cqw 0 0;list-style:none;border-top:1px solid #53796d;
+  font:700 2.4cqw/1.2 "Segoe UI",sans-serif;color:#ffefcb
+}
+#gift-ranking li {display:flex;min-width:0;gap:.55cqw}
+#gift-ranking em {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal}
+#gift-ranking b {margin-inline-start:auto;color:#ffcf76}
+#gift-thanks {grid-column:1/-1;margin:.55cqw 0 .3cqw;text-align:center;color:#ffdc83;
+  font:800 3cqw/1.1 "Segoe UI",sans-serif;overflow-wrap:anywhere}
+#gift-ranking[hidden],#gift-thanks[hidden]{display:none}
 #gift-rail {width:24%;height:14cqw;display:flex;align-items:center;justify-content:center;gap:1cqw;overflow:hidden}
 #gift-rail #support-art {position:relative;z-index:1;font-size:6.4cqw}
 #gift-rail #support-crest{width:8cqw}

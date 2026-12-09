@@ -12,6 +12,18 @@ function invasion(kind:BossKind){
   return round
 }
 describe('Jefes del islote',()=>{
+  it('ajusta los PV por altas durante el aviso y congela el valor al empezar',()=>{
+    const r=new Round()
+    r.join('Luna','capi')
+    while(r.boss?.phase!=='warning')r.tick()
+    for(let i=0;i<49;i++)r.join('Tribuna '+i,i%2?'capi':'ganso')
+    r.tick()
+    expect(r.boss).toMatchObject({hp:322,maxHp:322})
+    while(r.snapshot().boss?.phase!=='active')r.tick()
+    expect(r.splash('Tribuna 1').status).toBe('late')
+    r.join('Después','ganso');r.tick()
+    expect(r.boss?.maxHp).toBe(322)
+  })
   it.each(bossKinds)('%s recibe golpes automáticos y daña los dos bandos sin chat',kind=>{
     const r=invasion(kind), original=r.snapshot().boss!
     expect(bosses[kind].damage).toBeLessThan(roleHealth.runner)

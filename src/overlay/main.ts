@@ -4,6 +4,7 @@ import './style.css'
 import { renderProgram } from './programa'
 import {bossKinds,bosses,type BossKind} from '../contracts/boss'
 import {drawBossAttack} from './boss'
+import {placeUnitLabel} from './unit-labels'
 import { drawGift } from './regalos-mapa'
 import { renderStudio, disconnectStudio, manualBroadcast } from './studio'
 import { center, teams, orders, names, roleHealth, type Snapshot, type Unit } from '../contracts/arena'
@@ -101,6 +102,8 @@ class Pond extends Phaser.Scene {
   private lastTime = -1
   private ink!: Phaser.GameObjects.Graphics
   private bossInk!:Phaser.GameObjects.Graphics
+  private labelLayoutFor?:Snapshot
+  private labelObstacles:NonNullable<ReturnType<typeof placeUnitLabel>>[]=[]
   private giftInk!: Phaser.GameObjects.Graphics
 
   preload() {
@@ -179,6 +182,22 @@ class Pond extends Phaser.Scene {
       if (!seen.has(id)) { img.destroy(); this.fruit.delete(id) }
     }
   }
+  private labelLayout(s:Snapshot){
+    if(this.labelLayoutFor===s)return this.labelObstacles.slice()
+    this.labelLayoutFor=s
+    const view=this.cameras.main.worldView
+    const canvas=find('scene').getBoundingClientRect()
+    const sx=view.width/canvas.width,sy=view.height/canvas.height
+    this.labelObstacles=[]
+    for(const selector of ['.hud','#boss-status','#objective','#host-rail','#bubble','#radio-caption',
+      '#gift-rail','#chat-bursts','#notice','.lower-hud']){
+      const rect=document.querySelector(selector)?.getBoundingClientRect()
+      if(!rect?.width||!rect.height)continue
+      this.labelObstacles.push({x:view.left+(rect.left+rect.width/2-canvas.left)*sx,
+        y:view.top+(rect.bottom-canvas.top)*sy,width:rect.width*sx,height:rect.height*sy})
+    }
+    return this.labelObstacles.slice()
+  }
   update(_time: number, delta: number) {
     const s = latest
     this.giftInk.clear()
@@ -239,6 +258,13 @@ class Pond extends Phaser.Scene {
       seat.image.y=seat.restY-(cheering ? Math.max(0,Math.sin(s.time*5+index)) * 2.3 : 0)
     }
     const newest = s.units.filter(u => !u.npc && !u.id.startsWith('sim:')).slice(-3).map(u => u.id)
+    const captionOrder=teams.flatMap(team=>{
+      const members=s.units.filter(u=>!u.npc && u.team===team && (u.downUntil<=s.time || s.phase==='celebrar'))
+      if(!dense)return members
+      const start=members.length ? Math.floor(s.time/4)*3%members.length : 0
+      return [...members.slice(start),...members.slice(0,start)].slice(0,3)
+    })
+    const captionAnchors=new Map<string,{figure:Figure,x:number,y:number}>()
     for (const u of s.units) {
       let f = this.figures.get(u.id)
       if (!f) {
@@ -280,21 +306,37 @@ class Pond extends Phaser.Scene {
           .setDisplaySize(f.sprite.displayWidth,f.sprite.displayHeight).setDepth(u.y+1.4)
       }
       f.cargo.setPosition(f.sprite.x+u.facing*size*.32,f.sprite.y-size*.29).setDepth(u.y+2).setVisible(alive && u.carrying)
-      const show = alive && (newest.includes(u.id) || (!dense && age<4 && !u.npc))
       const effect=s.tactics.effects[u.team]
       const enhanced=effect?.ids.includes(u.id)
       f.badge.setVisible(alive && !!enhanced)
       if (enhanced && effect) f.badge.setTexture(effect.order).setPosition(f.sprite.x-13,f.sprite.y-size*.70)
-      const label=enhanced && effect ? Math.ceil(effect.until-s.time)+' s' : u.alias
+      const label=u.alias
       if (f.label.text!==label) f.label.setText(label)
       const barY = f.sprite.y-size*.58
-      const showHealth = alive && (u.health < roleHealth[u.role] || (show && age < 4)) && (!dense || show || hit > 0)
+      const showHealth = alive && (u.health < roleHealth[u.role] || (!dense && !u.npc && age < 4))
+        && (!dense || newest.includes(u.id) || hit > 0)
       if (showHealth) {
         this.ink.fillStyle(0x173934).fillRect(f.sprite.x-9,barY,18,3)
         this.ink.fillStyle(colors[u.team]).fillRect(f.sprite.x-8,barY+1,16*u.health/roleHealth[u.role],1)
       }
-      f.label.setPosition(f.sprite.x,barY-(showHealth ? 2 : 0)).setDepth(720).setVisible(show || (alive && !!enhanced))
+      f.label.setVisible(false)
+      if(alive)captionAnchors.set(u.id,{figure:f,x:f.sprite.x,y:barY-(showHealth ? 2 : 0)})
     }
+    const placed=this.labelLayout(s)
+    const obstacleCount=placed.length
+    const view=this.cameras.main.worldView
+    for(const unit of captionOrder){
+      const anchor=captionAnchors.get(unit.id)
+      if(!anchor)continue
+      const {figure,x,y}=anchor
+      const label=placeUnitLabel({x,y,width:figure.label.width,height:figure.label.height},placed,view.left+3,view.right-3)
+      if(!label)continue
+      placed.push(label)
+      figure.label.setPosition(label.x,label.y).setDepth(720).setVisible(true)
+      if(label.x!==x || label.y!==y)this.ink.lineStyle(1,colors[unit.team],.7)
+        .lineBetween(x,y+1,label.x,label.y+(label.y>y?-label.height:0))
+    }
+    find('scene').dataset.names=String(placed.length-obstacleCount)
     find('scene').dataset.units = String(this.figures.size)
   }
 }
