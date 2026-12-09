@@ -141,7 +141,7 @@ button.onclick=()=>{
 }
 
 export function renderStudio(s:StudioState|undefined, paused:boolean, support?:SupportView, arena?:Snapshot) {
-  giftMenu.hidden = !support || manualBroadcast
+  giftMenu.hidden = !support || manualBroadcast || !!arena?.manualMode
   const donors=support?.donors??[]
   const keyRank=JSON.stringify(donors)
   if(keyRank!==rankingKey){
@@ -175,6 +175,13 @@ export function renderStudio(s:StudioState|undefined, paused:boolean, support?:S
     burstKey=key
   }
   if(!s)return
+  const flare=node('tribune-flare')
+  flare.hidden=!s.flare||paused||!s.effectsEnabled
+  if(s.flare){
+    flare.dataset.team=s.flare.team
+    const label='¡Gracias, '+s.flare.alias+'!'
+    if(node('flare-name').textContent!==label)node('flare-name').textContent=label
+  }
   const fresh=session!==s.session || hiddenAliases!==!!s.aliasesHidden
   hiddenAliases=!!s.aliasesHidden
   session=s.session
@@ -205,7 +212,7 @@ export function renderStudio(s:StudioState|undefined, paused:boolean, support?:S
   })
   node('field').classList.toggle('effects-off',!s.effectsEnabled)
   const legacyStorm=!support && s.storm>0 && Date.now()-s.stormAt<2000
-  const cue=!manualBroadcast && s.effectsEnabled && !paused ? support?.cue??(legacyStorm?{design:'storm' as const,side:'neutral' as const}:null) : null
+  const cue=!manualBroadcast && !arena?.manualMode && s.effectsEnabled && !paused ? support?.cue??(legacyStorm?{design:'storm' as const,side:'neutral' as const}:null) : null
   const rail=node('gift-rail')
   const design=cue?.design
   const available=support?.available??designs.slice(0,4)

@@ -9,6 +9,7 @@ import {chromium} from 'playwright-core'
 import WebSocket from 'ws'
 
 const dir=process.env.CAPY_LIVE_DIR??'artifacts/visual/live'
+const manual=process.env.CAPY_LIVE_MANUAL==='1'
 await mkdir(dir,{recursive:true})
 let port=process.env.CAPY_LIVE_PORT
 if(!port){
@@ -19,7 +20,7 @@ if(!port){
 }
 const origin='http://127.0.0.1:'+port
 const server=process.env.CAPY_LIVE_PORT ? undefined : spawn(process.execPath,['--import','tsx','scripts/cabina.ts'],{
-  env:{...process.env,PORT:String(port)},stdio:['ignore','pipe','inherit'],windowsHide:true
+  env:{...process.env,PORT:String(port),CAPY_MANUAL:manual?'1':'0'},stdio:['ignore','pipe','inherit'],windowsHide:true
 })
 let browser,context,stream,state,token
 const timeline=[], errors=[], latency=[]
@@ -68,11 +69,12 @@ try{
   arena.on('pageerror',e=>errors.push(e.message))
   const sounds=[]
   arena.on('response',r=>{if(r.ok() && /\/assets\/(marea|muelle)-/.test(r.url()))sounds.push(r.url().split('/').at(-1))})
-  await arena.goto(origin+'/overlay')
+  await arena.goto(origin+'/overlay'+(manual?'?emision=manual':''))
   await arena.locator('#scene[data-ready=true]').waitFor()
   stream=new WebSocket('ws://127.0.0.1:'+port+'/stream',{origin})
   stream.on('message',raw=>{state=JSON.parse(raw)})
   await until(()=>state,'primera instantánea')
+  assert.equal(!!state.manualMode,manual)
   await arena.locator('#audio-on').click()
   await arena.locator('#host-rail.talking').waitFor()
   await until(()=>sounds.some(s=>s.startsWith('muelle-')),'audio normal')
@@ -125,6 +127,22 @@ try{
   await at(185)
   await until(()=>state.boss?.phase==='defeated' || state.boss?.phase==='escaped','fin de invasión')
   await playing('muelle')
+  if(manual){
+    const before=await fetch(origin+'/api/export').then(r=>r.json())
+    const panel=await context.newPage()
+    await panel.goto(origin+'/admin')
+    await panel.locator('#flare-alias').fill('Tribuna 3')
+    await panel.locator('#flare-send').click()
+    await panel.locator('#flare-result').getByText(/Bengala al aire/).waitFor()
+    await arena.locator('#flare-name').getByText('¡Gracias, Tribuna 3!',{exact:true}).waitFor()
+    await arena.screenshot({path:dir+'/02-bengala.png'})
+    await panel.close()
+    const after=await fetch(origin+'/api/export').then(r=>r.json())
+    assert.deepEqual(after.summary.units,before.summary.units)
+    assert.equal(after.history.filter(e=>e.type==='flare').length,1)
+    assert.match((await dispatch('studio',{...combo,eventId:randomUUID(),count:1},409)).text,/manual/i)
+    assert.equal(await arena.locator('#gift-menu').isVisible(),false)
+  }else{
   const scoreBefore=state.score.capi
   await dispatch('studio',{...combo,eventId:randomUUID(),stage:'partial',count:1})
   await until(()=>state.support.partial===1,'parcial en la tribuna')
@@ -144,32 +162,38 @@ try{
   await gift('Ganso 2','parade',2)
   await at(199)
   await gift('Capi 3','fireflies')
-  await until(()=>state.tactics.open && state.tactics.ballot==='gift','ventana de votación')
+  }
+  await until(()=>state.tactics.open && state.tactics.ballot===(manual?'chat':'gift'),'ventana de votación')
   const ballotGift=(alias,order,eventId=randomUUID(),stage='final')=>
     dispatch('studio',{action:'order-gift',alias,order,eventId,stage,roundId:state.roundId})
+  if(manual){
+    await dispatch('studio',{action:'order-gift',alias:'Capi 1',order:'guardia',eventId:randomUUID(),roundId:state.roundId},409)
+    assert.equal((await command('Capi 1','!guardia')).status,'voted')
+  }else{
   const voteId=randomUUID()
   assert.equal((await ballotGift('Capi 1','guardia',randomUUID(),'partial')).status,'partial')
   assert.equal((await command('Capi 1','!guardia')).status,'wrong-source')
   assert.equal((await ballotGift('Capi 1','guardia',voteId)).status,'voted')
   assert.equal((await ballotGift('Tribuna 1','impulso',voteId)).status,'duplicate')
+  }
   for(const [alias,vote] of [['Capi 2','guardia'],['Tribuna 1','impulso'],
     ['Ganso 1','atajo'],['Ganso 2','atajo'],['Tribuna 2','impulso']]){
-    assert.equal((await ballotGift(alias,vote)).status,'voted')
+    assert.equal((await (manual?command(alias,'!'+vote):ballotGift(alias,vote))).status,'voted')
   }
-  assert.equal((await ballotGift('Capi 1','impulso')).status,'existing')
-  await arena.locator('#order-title').getByText(/regalos simulados/).waitFor()
+  assert.equal((await (manual?command('Capi 1','!impulso'):ballotGift('Capi 1','impulso'))).status,'existing')
+  await arena.locator('#order-title').getByText(manual?/por chat/:/regalos simulados/).waitFor()
   await arena.screenshot({path:dir+'/03-votacion.png'})
-  await at(206)
-  await gift('Ganso 3','comet',2)
-  await at(213)
-  await gift('Capi 4','confetti')
+  if(!manual){
+    await at(206);await gift('Ganso 3','comet',2)
+    await at(213);await gift('Capi 4','confetti')
+  }
   await at(217)
   await arena.locator('#order-title').getByText('Resultado de la orden').waitFor()
   await arena.locator('#order-rows').getByText(/Guardia ganó 2–1/).waitFor()
   await arena.screenshot({path:dir+'/03-resultado-orden.png'})
   await at(220)
-  await gift('Ganso 4','drum')
-  console.log('Ocho regalos, racha repetida, ovaciones y votación comprobados.')
+  if(!manual)await gift('Ganso 4','drum')
+  console.log(manual?'Dos votaciones por chat y bengala comprobadas.':'Ocho regalos, racha repetida, ovaciones y votación comprobados.')
   await dispatch('control',{action:'pause'})
   await until(()=>state.paused,'pausa')
   await arena.waitForFunction(()=>window.liveTestTracks.every(track=>track.paused))
@@ -183,15 +207,25 @@ try{
   const closing={score:state.score,winner:state.winner}
   await arena.screenshot({path:dir+'/04-cierre.png'})
   assert.equal((await command('Capi 1','!ganso')).status,'queued')
-  assert.match((await gift('Ganso 1','flag',2)).text,/revancha/)
+  if(manual){
+    assert.ok(state.program.canHighlight)
+    assert.match((await dispatch('programa',{action:'jugada'})).text,/tres segundos/)
+    await arena.locator('#program-card[data-mode=highlight]:visible').waitFor()
+    await arena.screenshot({path:dir+'/04-jugada.png'})
+    const start=state.time
+    await until(()=>!state.program.highlight,'fin de la repetición')
+    assert.ok(state.time-start<=3.2)
+    assert.deepEqual(state.score,closing.score)
+    await dispatch('programa',{action:'jugada'},409)
+  }else assert.match((await gift('Ganso 1','flag',2)).text,/revancha/)
   await until(()=>state.roundId===3,'revancha')
   const returning=state.units.filter(u=>u.alias==='Capi 1')
   assert.equal(returning.length,1)
   assert.equal(returning[0].team,'ganso')
   assert.equal(state.units.filter(u=>!u.npc).length,50)
   assert.deepEqual(state.units.filter(u=>!u.npc).map(u=>[u.id,u.alias]).sort(),originalNames)
-  assert.equal(state.score.ganso,4)
-  await arena.locator('#g-score').getByText('4',{exact:true}).waitFor()
+  assert.equal(state.score.ganso,manual?0:4)
+  await arena.locator('#g-score').getByText(manual?'0':'4',{exact:true}).waitFor()
   await arena.screenshot({path:dir+'/05-revancha.png'})
 
   const exportData=await fetch(origin+'/api/export').then(r=>r.json())
@@ -203,12 +237,12 @@ try{
     ['capi',{guardia:2,atajo:0,impulso:1}],['ganso',{guardia:0,atajo:2,impulso:1}]
   ])
   const grants=exportData.history.filter(e=>e.power).map(e=>e.power)
-  assert.equal(new Set(grants.map(e=>e.design)).size,8)
-  assert.equal(grants.length,9)
-  assert.equal(exportData.duplicates,2)
+  assert.equal(new Set(grants.map(e=>e.design)).size,manual?0:8)
+  assert.equal(grants.length,manual?0:9)
+  assert.equal(exportData.duplicates,manual?0:2)
   assert.deepEqual(errors,[])
   const p95=Math.round([...latency].sort((a,b)=>a-b)[Math.ceil(latency.length*.95)-1])
-  const result={viewers:50,labels,rotatingAliases:seen.size,aliasesPreserved:originalNames.length,requests:timeline.length,p95Ms:p95,closing,boss:round.boss,orders:round.orders,
+  const result={manual,viewers:50,labels,rotatingAliases:seen.size,aliasesPreserved:originalNames.length,requests:timeline.length,p95Ms:p95,closing,boss:round.boss,orders:round.orders,
     grants,duplicates:exportData.duplicates,units:exportData.summary.units,music:[...new Set(sounds)],errors}
   await writeFile(dir+'/resultado.json',JSON.stringify(result,null,2))
   await writeFile(dir+'/eventos.json',JSON.stringify(timeline,null,2))

@@ -29,10 +29,13 @@ const authority = host + ':' + port
 const origin = 'http://' + authority
 const session = randomBytes(24).toString('hex')
 const pilotEnabled = process.env.CAPY_ENSAYO === '1'
-const profileRoot = pilotEnabled ? mkdtempSync(resolve(tmpdir(),'capy-piloto-')) : resolve(process.env.CAPY_DATA_DIR || 'data/simulator')
+const manual = process.env.CAPY_MANUAL === '1'
+const profileRoot = pilotEnabled ? mkdtempSync(resolve(tmpdir(),'capy-piloto-')) : resolve(process.env.CAPY_DATA_DIR || (manual?'data/manual':'data/simulator'))
 let broadcastId = randomUUID()
 let profiles = new Profiles(profileRoot)
-let round = new Round(id => profiles.xp(id))
+const createRound=(seed=settings.seed)=>new Round(id=>profiles.xp(id),seed,settings.pressureCap,'first',manual)
+let round = createRound()
+if(manual&&!pilotEnabled)round.paused=true
 const sessionRoot=resolve(profileRoot,'sessions')
 let support=new Support(sessionRoot,process.env.CAPY_LIVE_ID || broadcastId,settings.seed)
 const records=raceStore(resolve(process.env.CAPY_RECORD_DIR || (pilotEnabled?'data/cabina':profileRoot)))
@@ -72,7 +75,7 @@ function settle() {
 function step() {
   if (!settle()) return false
   if(!round.paused){
-    program.replay.before(round)
+    if(!manual)program.replay.before(round)
     round.tick()
     program.after(round)
   }
@@ -80,7 +83,7 @@ function step() {
 }
 let studio = new Studio()
 let scene: 'revancha' | 'ola' | 'bandera' | 'orden' | 'gajo' | 'libre' | 'programa' | 'parejo' | 'poderes' | 'jefes' = 'libre'
-const powersEnabled=()=>scene==='poderes'||scene==='libre'||scene==='parejo'||scene==='jefes'
+const powersEnabled=()=>!manual&&(scene==='poderes'||scene==='libre'||scene==='parejo'||scene==='jefes')
 function context(side:Side='neutral'){
   return {run:broadcastId,round:round.roundId,side,paused:round.paused,effects:studio.snapshot().effectsEnabled,
     afterPlay:round.phase==='celebrar' || round.croc.seconds>0 && ['defeated','escaped','tied'].includes(round.croc.phase) || round.tactics.resultUntil>round.time,
@@ -92,7 +95,7 @@ function receiveGift(input:GiftInput){
   return support.gift(input,context(ambiguous?'neutral':actor?.team??input.testTeam),
     (design,team,count)=>both(r=>r.applyPower(design,team,count)))
 }
-const snapshot = () => publicSnapshot({...round.snapshot(),giftsPowered:powersEnabled(),program:program.snapshot(round,!!studio.snapshot().aliasesHidden),progressMessage:round.progressMessage||support.warning||program.warning,studio:studio.snapshot(),support:support.snapshot(),...(pilotEnabled ? {pilot:scene,powersAvailable:true} : {})}, session)
+const snapshot = () => publicSnapshot({...round.snapshot(),manualMode:manual,giftsPowered:powersEnabled(),program:program.snapshot(round,!!studio.snapshot().aliasesHidden),progressMessage:round.progressMessage||support.warning||program.warning,studio:studio.snapshot(),support:support.snapshot(),...(pilotEnabled ? {pilot:scene,powersAvailable:!manual} : {})}, session)
 const app = Fastify({ bodyLimit: 2048 })
 const connections = new WebSocketServer({ noServer: true, maxPayload: 1024 })
 app.addHook('onRequest', async (req, res) => {
@@ -134,11 +137,13 @@ app.post('/api/studio', async (req,res) => {
     return res.code(400).send({text:'Revisá el alias, el festejo o la cantidad del regalo.'})
   }
   if(parsed.data.action==='gift'){
+    if(manual)return res.code(409).send({text:'En modo manual, usá Bengala de tribuna para reconocer apoyos.'})
     try{return {text:receiveGift(parsed.data)}}catch{
       return res.code(503).send({text:support.warning||'No se pudo confirmar el regalo. Reintentá el mismo evento.'})
     }
   }
   if(parsed.data.action==='order-gift'){
+    if(manual)return res.code(409).send({text:'En modo manual se vota por chat.'})
     const {alias,participant,order,eventId,stage,roundId}=parsed.data
     if(stage==='partial')return {status:'partial',text:'Regalo de orden pendiente de confirmar.'}
     if(roundId!==round.roundId)return {status:'closed',text:'Ese regalo pertenece a una ronda anterior.'}
@@ -147,19 +152,30 @@ app.post('/api/studio', async (req,res) => {
     support.record({type:'order-gift',run:broadcastId,round:roundId,tick:round.ticks,participant:id,order,eventId,result:result.status})
     return result
   }
+  if(parsed.data.action==='flare'){
+    if(!manual||round.paused)return res.code(409).send({text:'La bengala está disponible en emisión manual sin pausa.'})
+    const result=studio.act(parsed.data)
+    if(result.startsWith('Bengala'))support.record({type:'flare',run:broadcastId,round:round.roundId,tick:round.ticks,alias:parsed.data.alias,side:parsed.data.team})
+    return {text:result}
+  }
   if (round.paused && parsed.data.action==='read')
     return res.code(409).send({text:'Reanudá la ronda para simular eventos.'})
   return {text:studio.act(parsed.data)}
 })
 app.get('/api/studio/gifts', async () => support.donors())
 app.post('/api/programa',async(req,res)=>{
-  const input=z.object({action:z.enum(['lancha','tapa','repetir','centro','corredor','ocultar']),community:z.string().trim().min(1).max(24).regex(/^[\p{L}\p{N} -]+$/u).default('Estanque local')}).safeParse(req.body)
+  const input=z.object({action:z.enum(['lancha','tapa','repetir','jugada','centro','corredor','ocultar']),community:z.string().trim().min(1).max(24).regex(/^[\p{L}\p{N} -]+$/u).default('Estanque local')}).safeParse(req.body)
   if(!input.success)return res.code(400).send({text:'Revisá el formato y el nombre de la comunidad.'})
   const {action,community}=input.data
   if(round.paused && action!=='ocultar')return res.code(409).send({text:'Reanudá la ronda.'})
   if(action==='lancha')return {text:program.startRace(round,community)}
   if(action==='tapa')return {text:program.showCover(round)}
   if(action==='repetir')return {text:program.replay.play(round.time)}
+  if(action==='jugada'){
+    if(!program.highlight.play(round))return res.code(409).send({text:'La jugada se puede mostrar al comienzo del resultado.'})
+    support.record({type:'highlight',run:broadcastId,round:round.roundId,tick:round.ticks})
+    return {text:'Mejor jugada al aire durante tres segundos.'}
+  }
   if(action==='ocultar'){program.hide();return {text:'Volvés a la cancha.'}}
   return {text:program.desk(round,action)}
 })
@@ -203,7 +219,7 @@ if (pilotEnabled) {
     const seed=scene==='programa'?757:settings.seed
     support=new Support(sessionRoot,broadcastId,seed)
     profiles=new Profiles(resolve(profileRoot,broadcastId))
-    round=new Round(id=>profiles.xp(id),seed)
+    round=createRound(seed)
     studio=new Studio()
     program=new Programa(records.read(),records.save)
     studio.act({action:'effects-on'})
@@ -267,6 +283,7 @@ app.post('/api/profile', async (req,res) => {
 })
 // Fast-forward real simulation ticks. Each press completes one eligible test round.
 app.post('/api/rehearse', async (req,res) => {
+  if(manual&&!pilotEnabled)return res.code(409).send({text:'El adelanto de rondas está reservado al ensayo.'})
   const result = commandSchema.safeParse(req.body)
   if (!result.success || round.paused) return res.code(400).send({text:'Reanudá la partida y elegí un alias y un equipo.'})
   const {alias,command} = result.data
@@ -307,6 +324,7 @@ app.post('/api/control', async (req,res) => {
     return { text: '¡Se viene la lluvia de naranjas!' }
   }
   if (action === 'crowd') {
+    if(manual&&!pilotEnabled)return res.code(409).send({text:'La multitud sintética está reservada al ensayo.'})
     if (round.paused) return res.code(409).send({ text: 'Reanudá la ronda para sumar espectadores.' })
     both(r=>r.crowd())
     return { text: round.phase === 'celebrar' ? 'El grupo entra en la próxima ronda.' : 'Grupo de 50 espectadores en el estanque.' }
@@ -330,7 +348,7 @@ app.server.on('upgrade', (req,socket,head) => {
 await app.listen({ host, port })
 let ticks = 0
 function advanceArena(){
-  if(pilotEnabled && !round.paused && (scene==='ola' || scene==='bandera')){
+  if(pilotEnabled && !manual && !round.paused && (scene==='ola' || scene==='bandera')){
     if(round.ticks===177*settings.tickHz)receiveGift({alias:'Ganso 1',count:1,eventId:randomUUID(),design:scene==='ola'?'wave':'flag'})
     if(round.ticks===179*settings.tickHz){
       const result=round.splash('Ganso 1')

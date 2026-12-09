@@ -3,10 +3,12 @@ import { names, type Team } from '../contracts/arena'
 import type { ProgramView, RaceRecord, ShowCommand } from '../contracts/programa'
 import { Lancha } from './lancha'
 import { Repeticion, fieldFrame } from './repeticion'
+import { Jugada } from './jugada'
 import type { Round } from './round'
 
 export class Programa {
   readonly replay=new Repeticion()
+  readonly highlight=new Jugada()
   readonly race=new Lancha()
   private raceUntil=-Infinity
   private coverUntil=-Infinity
@@ -43,7 +45,7 @@ export class Programa {
     this.deskStart={points:r.score.capi+r.score.ganso,fruit:r.oranges.capi+r.oranges.ganso}
     return 'Doble lectura en pantalla.'
   }
-  hide(){this.coverUntil=-Infinity;this.raceUntil=-Infinity;this.deskUntil=-Infinity;this.replay.hide();this.pledgeUntil=-Infinity}
+  hide(){this.coverUntil=-Infinity;this.raceUntil=-Infinity;this.deskUntil=-Infinity;this.replay.hide();this.highlight.hide();this.pledgeUntil=-Infinity}
   showCover(r:Round){
     if(!this.cover)return 'Primero tiene que terminar una ronda.'
     this.coverUntil=r.time+8;this.replay.hide();return 'Votación de tapa en pantalla.'
@@ -69,6 +71,7 @@ export class Programa {
   }
   after(r:Round){
     this.replay.after(r)
+    this.highlight.observe(r)
     if(this.roundId!==r.roundId){this.signed.clear();this.promise=null;this.leader=null;this.overtake='';this.roundId=r.roundId}
     const ahead=r.score.capi===r.score.ganso?null:r.score.capi>r.score.ganso?'capi':'ganso'
     if(ahead&&this.leader&&ahead!==this.leader)this.overtake=names[ahead]+' pasaron al frente · '+r.score.capi+'–'+r.score.ganso
@@ -96,6 +99,7 @@ export class Programa {
   }
   snapshot(r:Round,masked:boolean):ProgramView{
     return {race:this.race.view(r.time,masked),raceVisible:r.time<this.raceUntil,pledge:r.time<this.pledgeUntil?this.promise:null,
+      highlight:this.highlight.view(r),canHighlight:this.highlight.available(r),
       cover:this.cover,coverVisible:r.time<this.coverUntil+4,coverOpen:r.time<this.coverUntil,hasReplay:this.replay.ready,replay:this.replay.view(r.time),
       desk:r.time<this.deskUntil,focus:r.time<this.deskUntil-9?this.focus:this.focus==='centro'?'corredor':'centro',deskResult:this.deskResult}
   }

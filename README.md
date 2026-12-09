@@ -9,16 +9,17 @@
 
 El juego está pensado para TikTok LIVE. La versión jugable corre en tu PC e incluye un panel para simular el chat, las rachas de Regalos y una multitud de 50 espectadores. La conexión con una cuenta real queda para el piloto. [Estado del proyecto](docs/ESTADO.md)
 
-## Cambios en v0.7.4
+## Cambios en v0.7.5
 
-- **Votaciones de 15 segundos.** Del segundo 20 al 35 se vota por chat. Del 72 al 87 se confirma un regalo de orden simulado para Guardia, Atajo o Impulso. Cuenta un voto por participante en cada ventana.
-- **Hasta 12 nicks por bando.** En salas con más de 16 unidades se muestran dos columnas con hasta 24 nicks simultáneos, que rotan cada cuatro segundos. El nick se conserva en la revancha.
-- **Tarjeta de resultado.** Muestra la orden elegida por cada equipo y el recuento frente a la segunda opción. Indica cuántos aliados recibieron el efecto, cuánta fruta faltó o si la orden se guardó por falta de objetivos.
-- En OBS se probaron ambas ventanas con 50 jugadores. Se vieron los 50 nicks a lo largo de la rotación y seis regalos de orden válidos. [Reproducir el ensayo](docs/GUIA_RAPIDA.md#simular-un-live-con-50-espectadores)
+- **Modo manual.** `npm run manual` abre la cabina del puerto 3025 con la primera ronda pausada. El operador carga el chat y las dos ventanas de 15 segundos aceptan `!guardia`, `!atajo` e `!impulso`.
+- **Bengala de tribuna.** Tras comprobar un apoyo en el LIVE, el operador elige el bando y muestra un agradecimiento al nick durante 4,5 segundos. La cabina deja constancia en el registro de sesión.
+- **Mejor jugada opcional.** Cuando hay una jugada disponible, el botón la muestra hasta tres segundos al comienzo del cierre. La revancha conserva su reloj.
+
+Se verificó el modo manual en OBS con 50 jugadores simulados. [Guía para la primera emisión manual](docs/GUIA_RAPIDA.md#primera-emisión-manual)
 
 ## Jugá tu primera ronda
 
-Versión **0.7.4** probada en Windows con Node.js 22.23.4 y npm. Desde la raíz del repositorio, ejecutá:
+Versión **0.7.5** probada en Windows con Node.js 22.23.4 y npm. Desde la raíz del repositorio, ejecutá:
 
 ```sh
 npm ci
@@ -31,7 +32,7 @@ npm run cabina
 
 Desde la sesión inicial podés confirmar un regalo y elegir el bando de prueba si el alias todavía no tiene personaje. Para probar **Guerra de regalos**, elegí **Guerra de regalos · 5 contra 5** en Dirección de cancha. Enviá cinco 🚩 con el alias **Capi 1**. Al confirmar la racha, su equipo suma diez puntos. La guía de la arena explica uno de los ocho poderes cada cinco segundos. La semilla 571 dio 24–31 para Gansos sin regalos y 34–31 para Capibaras con esas banderas. [Prueba y resultados](docs/resultado-poderes-07.json) · [Reglas de los ocho regalos](CAPY_WARS_MASTER.md#guerra-de-regalos)
 
-Desde el mismo panel podés ensayar los seis formatos, escuchar a los dos relatores y ajustar por separado música, impactos y voz. La cabina usa perfiles de ensayo temporales. Para conservar los perfiles entre sesiones, ejecutá `npm start` y abrí el [panel local en el puerto 3000](http://127.0.0.1:3000/admin). Para OBS, esa instancia ofrece una [vista de emisión manual](http://127.0.0.1:3000/overlay?emision=manual&radio=1). El operador carga el chat desde el panel. La conexión automática a Regalos de TikTok queda pendiente.
+Desde el mismo panel podés ensayar los seis formatos, escuchar a los dos relatores y ajustar por separado música, impactos y voz. La cabina usa perfiles de ensayo temporales. Para conservar los perfiles entre sesiones, ejecutá `npm start` y abrí el [panel local en el puerto 3000](http://127.0.0.1:3000/admin). Para una emisión supervisada, ejecutá `npm run manual` y usá la cabina del puerto 3025. Ambas votaciones reciben chat. El operador copia el chat y activa la Bengala de tribuna tras verificar un apoyo. [Preparar OBS y el modo manual](docs/GUIA_RAPIDA.md#primera-emisión-manual)
 
 El primer arranque genera el arte y compila el juego. Mantené la terminal abierta mientras jugás. Para cerrar el servidor, usá `Ctrl+C`.
 

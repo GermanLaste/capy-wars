@@ -47,6 +47,7 @@ export type CrocEvent = {
   seconds: number, hits: Pair, goals: Pair, winner: Team | null
 }
 export type Snapshot = {
+  manualMode?:boolean
   autoRematch?: boolean
   knockouts?: {x:number,y:number,at:number}[]
   chatBursts?: {command:string,count:number,at:number}[]

@@ -34,7 +34,11 @@ export function renderProgram(s?:Snapshot,manual=false){
   lastRound=s.roundId;lastSession=s.studio?.session??''
   const lane=p.race
   let title='',eyebrow='',detail='',command='',mode=''
-  if(p.replay){
+  if(p.highlight){
+    mode='highlight';eyebrow='MEJOR JUGADA · REPETICIÓN'
+    title=p.highlight.title
+    drawFrame(p.highlight.frame)
+  }else if(p.replay){
     const r=p.replay
     mode='replay';eyebrow='REPETICIÓN · RONDA '+r.round
     title=names[r.team]+' · '+r.original+' → '+r.alternative
@@ -69,7 +73,7 @@ export function renderProgram(s?:Snapshot,manual=false){
     detail=p.focus==='centro'?'Presión · '+s.pressure.capi+' / '+s.pressure.ganso:runner?names[runner.team]+' · '+runner.alias:'Esperando un corredor'
     command=p.deskResult|| (p.focus==='centro'?'Lectura de cancha':'Seguimiento de la carrera')
   }
-  card.hidden=!mode;card.dataset.mode=mode;tracks.hidden=mode!=='boat';miniature.hidden=mode!=='replay'
+  card.hidden=!mode;card.dataset.mode=mode;tracks.hidden=mode!=='boat';miniature.hidden=mode!=='replay'&&mode!=='highlight'
   photo.hidden=mode!=='cover'||!capture||capture!==s.studio?.session+'/'+p.cover?.round
   if(mode==='cover'&&photo.hidden&&p.cover?.frame){miniature.hidden=false;drawFrame(p.cover.frame)}
   byId('program-image').hidden=miniature.hidden&&photo.hidden

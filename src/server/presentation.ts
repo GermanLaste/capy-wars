@@ -22,6 +22,7 @@ export function publicSnapshot(s:Snapshot,secret:string):Snapshot{
   s.log=[]
   if(s.support)s.support={...s.support,donors:s.support.donors.map(r=>({...r,alias:'Hincha'})),
     thanks:s.support.thanks ? {...s.support.thanks,alias:'Hincha'} : undefined}
-  s.studio={...s.studio,gifts:[],comment:null}
+  s.studio={...s.studio,gifts:[],comment:null,
+    flare:s.studio.flare ? {...s.studio.flare,alias:'Hincha'}:undefined}
   return s
 }

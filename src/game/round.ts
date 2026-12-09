@@ -141,7 +141,8 @@ export class Round {
     private readonly readXP: (id: string) => number = () => 0,
     readonly seed = settings.seed,
     readonly pressureCap = settings.pressureCap,
-    private readonly targetPolicy: TargetPolicy = 'first'
+    private readonly targetPolicy: TargetPolicy = 'first',
+    private readonly manual = false
   ) { this.next() }
   get time() { return this.ticks / settings.tickHz }
   fork():Round {
@@ -401,7 +402,7 @@ export class Round {
     for (const start of settings.voteStarts) {
       if (seconds===start) {
         this.tactics.open=true
-        this.tactics.ballot=start===settings.voteStarts[0]?'chat':'gift'
+        this.tactics.ballot=this.manual||start===settings.voteStarts[0]?'chat':'gift'
         this.tactics.outcome={}
         this.voters.clear()
         this.tactics.votes={capi:ballot(),ganso:ballot()}

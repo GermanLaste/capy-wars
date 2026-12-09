@@ -1,6 +1,6 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f7f5ea"><title>CAPY WARS · Panel del estanque</title><link rel="icon" href="/capi-portrait.png"></head>
 <body><header class="topbar"><div class="wrap bar"><a href="/admin" class="brand"><img src="/capi-portrait.png" alt="">CAPY WARS</a><span class="connection" id="connection">Conectando</span><a class="external" href="/overlay" target="_blank" rel="noopener">Abrir juego <span aria-hidden="true">↗</span></a><a class="external" href="/overlay?emision=manual&amp;radio=1" target="_blank" rel="noopener">Vista para emitir ↗</a></div></header>
-<main class="wrap"><div class="page-title"><div><p class="eyebrow">SIMULADOR LOCAL</p><h1>Panel del estanque</h1></div><button class="quiet" id="pause" disabled>Pausar ronda</button></div>
+<main class="wrap"><div class="page-title"><div><p class="eyebrow" id="cabina-mode">SIMULADOR LOCAL</p><h1>Panel del estanque</h1></div><button class="quiet" id="pause" disabled>Pausar ronda</button></div>
 <div class="layout"><section class="preview"><div class="preview-title"><h2>Vista del juego</h2><span>9:16</span></div><div class="preview-stage"><iframe title="Partida en tiempo real" src="/overlay"></iframe></div></section>
 <div class="tools"><nav class="desk-nav" aria-label="Controles del directo"><a href="#juego">Juego</a><a href="#formatos">Formatos</a><a href="#radio">Radio</a><a href="#actividad">Registro</a></nav>
 <section class="card command" id="juego"><h2>Probá un comando</h2><p class="sub">Elegí un bando para ver a tu personaje entrar al estanque.</p>
@@ -26,7 +26,7 @@
 <button id="croc" class="crowd croc-button" disabled>Adelantar cocodrilo <span aria-hidden="true">🐊</span></button></div></section>
 <section class="card production" id="formatos"><div class="section-head"><h2>Dirección de cancha</h2><span class="pill" id="air-status">En espera</span></div>
 <label for="community">Comunidad que corre por el récord</label><input id="community" maxlength="24" value="Estanque local">
-<div class="show-controls"><button data-air="lancha">Largar la lancha</button><button data-air="repetir">Repetir la decisión</button><button data-air="tapa">Abrir la portada</button><button data-air="ocultar">Volver a la cancha</button></div>
+<div class="show-controls"><button data-air="lancha">Largar la lancha</button><button data-air="repetir">Repetir la decisión</button><button data-air="tapa">Abrir la portada</button><button data-air="jugada">Mostrar mejor jugada · 3 s</button><button data-air="ocultar">Volver a la cancha</button></div>
 <p id="format-info" class="sub"></p>
 <details><summary>Participar con el alias elegido</summary><div class="show-controls">
 <button data-command-show="!puente">Puente</button><button data-command-show="!orilla">Orilla</button><button data-command-show="!relevo">Dar el relevo</button>
@@ -40,11 +40,11 @@
 <div class="event-controls"><button class="crowd" id="read" type="button">Aprobar y leer</button><button class="quiet" id="skip" type="button">Saltar</button><button class="quiet" id="clear" type="button">Vaciar cola</button><button class="quiet" id="voice" type="button">Silenciar</button></div>
 <button id="effects" type="button" class="quiet">Desactivar efectos</button><button id="aliases" type="button" class="quiet">Ocultar alias</button><p id="studio-status" class="feedback"></p>
 <button id="music" type="button" class="quiet" hidden>Apagar música</button><button id="hits" type="button" class="quiet" hidden>Apagar impactos</button>
-<div id="gift-target"><label for="gift-team">Equipo de prueba si el alias todavía no entró</label><select id="gift-team"><option value="capi">Capibaras</option><option value="ganso">Gansos</option></select></div><p id="gift-mode" class="feedback"></p><p id="gift-result" class="feedback" role="status"></p>
+<div id="manual-flare" hidden><label for="flare-alias">Nick del apoyo verificado</label><input id="flare-alias" maxlength="24"><label for="flare-team">Tribuna</label><select id="flare-team"><option value="capi">Capibaras</option><option value="ganso">Gansos</option></select><button id="flare-send" type="button" class="quiet">Lanzar bengala</button><p id="flare-result" role="status" class="feedback"></p></div><div id="synthetic-gifts"><div id="gift-target"><label for="gift-team">Equipo de prueba si el alias todavía no entró</label><select id="gift-team"><option value="capi">Capibaras</option><option value="ganso">Gansos</option></select></div><p id="gift-mode" class="feedback"></p><p id="gift-result" class="feedback" role="status"></p>
 <label id="design-caption" for="design">Regalo de prueba</label><select id="design"></select>
 <label for="roses">Unidades del regalo simulado</label><div class="send"><input id="roses" type="number" min="1" max="99" value="1"><button class="primary" id="gift" type="button">Confirmar regalo</button></div>
 <div class="event-controls"><button class="quiet" id="partial" type="button">Enviar parcial</button><button class="quiet" id="repeat" type="button">Repetir cierre</button></div><p id="support-info" class="feedback"></p><a id="export-session" href="/api/export" download>Descargar sesión JSON</a>
-<details id="gift-summary"><summary>Aportes del ensayo</summary><ul id="gift-list"></ul></details>
+<details id="gift-summary"><summary>Aportes del ensayo</summary><ul id="gift-list"></ul></details></div>
 </section>
 <section class="card activity" id="actividad"><h2>Actividad reciente</h2><ol id="log" aria-label="Registro de eventos"></ol></section></div></div>
 </main><script type="module" src="/src/admin/main.ts"></script></body></html>

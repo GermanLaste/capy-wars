@@ -1,6 +1,6 @@
 {
   "name": "capy-wars",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "type": "module",
   "private": true,
   "scripts": {
@@ -10,6 +10,8 @@
     "prestart": "npm run build",
     "precabina": "npm run build",
     "cabina": "tsx scripts/cabina.ts",
+    "premanual": "npm run build",
+    "manual": "tsx scripts/manual.ts",
     "start": "tsx src/server/main.ts",
     "test": "vitest run",
     "test:visual": "node scripts/check-visuals.mjs",

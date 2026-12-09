@@ -23,8 +23,8 @@ for(const design of designs){
 let token='', online=false, busy=false, state:Snapshot|undefined
 function feedback(text:string,error=false){el('feedback').textContent=text;el('feedback').classList.toggle('error',error)}
 function buttons(){
-  for (const id of ['read','skip','clear','voice','gift','partial','repeat','cheer','aliases','effects','music','hits','demo-even','demo-powers','boss-start']) {
-    const requiresRunning = id==='read' || id==='cheer'
+  for (const id of ['read','skip','clear','voice','gift','partial','repeat','cheer','aliases','effects','music','hits','demo-even','demo-powers','boss-start','flare-send']) {
+    const requiresRunning = id==='read' || id==='cheer' || id==='flare-send'
     const control=el(id) as HTMLButtonElement
     control.disabled=(id==='repeat' && !lastGift) || !online || !token || busy || (requiresRunning && !!state?.paused)
   }
@@ -36,6 +36,7 @@ function buttons(){
   for(const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-air],[data-command-show],#demo-program'))){
     b.disabled=!online||!token||busy||!program||!!state?.paused
     if(b.dataset.air==='repetir'&&!program?.hasReplay)b.disabled=true
+    if(b.dataset.air==='jugada'&&!program?.canHighlight)b.disabled=true
     if(b.dataset.air==='tapa'&&!program?.cover)b.disabled=true
     const command=b.dataset.commandShow
     if((command==='!puente'||command==='!orilla')&&program?.race?.phase!=='voto')b.disabled=true
@@ -68,6 +69,7 @@ async function send(path:string,payload:object){
     const data=await result.json()
     feedback(data.text,!result.ok)
     if(path==='studio' && 'action' in payload && payload.action==='gift')el('gift-result').textContent=data.text
+    if(path==='studio' && 'action' in payload && payload.action==='flare')el('flare-result').textContent=data.text
     if (result.ok && (path==='command' || path==='rehearse')) await readProfile()
     return result.ok
   }catch{feedback('Se interrumpió la conexión con el juego.',true)}
@@ -131,6 +133,7 @@ el('effects').onclick=()=>void send('studio',{action:state?.studio?.effectsEnabl
 el('splash').onclick=()=>void send('command',{alias:input('alias').value.trim(),command:'!salpicar'})
 el('pause').onclick=()=>void send('control',{action:state?.paused?'resume':'pause'})
 el('crowd').onclick=()=>void send('control',{action:'crowd'})
+el('flare-send').onclick=()=>void send('studio',{action:'flare',alias:input('flare-alias').value,team:input('flare-team').value})
 el('rain').onclick=()=>void send('control',{action:'rain'})
 el('croc').onclick=()=>void send('control',{action:'croc'})
 el('read').onclick=()=>void send('studio',{action:'read',alias:input('alias').value.trim(),text:input('comment').value.trim()})
@@ -199,11 +202,16 @@ async function updateGiftList(){
 el('gift-summary').ontoggle=()=>{if((el('gift-summary') as HTMLDetailsElement).open)void updateGiftList()}
 let logId=-1
 connect(s=>{
+  el('cabina-mode').textContent=s.manualMode?'EMISIÓN MANUAL':'SIMULADOR LOCAL'
+  el('manual-flare').hidden=!s.manualMode
+  el('synthetic-gifts').hidden=!!s.manualMode
+  el('crowd').hidden=!!s.manualMode&&!s.pilot
+  el('rehearse').hidden=!!s.manualMode&&!s.pilot
   el('boss-demo').hidden=!s.pilot||s.giftsPowered===undefined
   if(s.bossKind)el('croc').textContent='Adelantar '+bosses[s.bossKind].name.toLowerCase()
   el('demo-program').hidden=!s.pilot
   el('demo-powers').hidden=!s.powersAvailable
-  el('demo-even').hidden=!s.pilot||!s.support?.available
+  el('demo-even').hidden=!s.pilot||!s.support?.available||!!s.manualMode
   el('gift-target').hidden=s.giftsPowered===undefined
   el('gift-mode').textContent=s.giftsPowered?'Los regalos activan poderes. Si el alias ya entró, se usa el equipo de su personaje.':'Escena de reconocimiento · festejos visuales'
   if(state?.studio?.session!==s.studio?.session)el('gift-result').textContent=''

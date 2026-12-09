@@ -436,6 +436,6 @@ connect(s => {
     s.slice ? (s.slice.phase==='finished'?'GAJO · FINALIZADO':('GAJO '+direction+' '+clock(s.slice.seconds))) : croc==='tied' && b?.phase!=='active' ? 'SALPICÓN EMPATADO' : eventTimer)
   announcement(s)
 },status => {
-  set('mode',status ? (manualBroadcast?'PARTIDA LOCAL · CHAT MANUAL':'MODO PRUEBA') : 'RECONECTANDO')
+  set('mode',status ? (manualBroadcast||latest?.manualMode?'CHAT MANUAL':'MODO PRUEBA') : 'RECONECTANDO')
   if (!status) { latest = undefined; welcome = undefined; disconnectStudio(); renderProgram();renderOrders();renderRosters() }
 })

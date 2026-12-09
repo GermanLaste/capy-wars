@@ -121,6 +121,18 @@ h1 b { color:#ffd15e }
 #order-rows li b {color:#773e14}
 #order-rows li[data-team=ganso] b {color:#165d66}
 #order-card[hidden],#arena-rosters[hidden],#field:has(#order-card:not([hidden])) #notice {display:none}
+#tribune-flare {position:absolute;top:18%;left:16%;right:26%;z-index:3;text-align:center;padding:1.4cqw 1.8cqw;
+  background:#253e36;color:#fff6d8;border:.55cqw solid var(--flare);box-shadow:0 0 3cqw var(--flare);
+  border-radius:1.4cqw;pointer-events:none;font-family:"Segoe UI",sans-serif}
+#tribune-flare[hidden]{display:none}
+#tribune-flare[data-team=capi]{--flare:#ffc065}
+#tribune-flare[data-team=ganso]{--flare:#98e8dc}
+#tribune-flare small {display:block;color:var(--flare);font-size:2.1cqw;font-weight:900;letter-spacing:.13cqw}
+#tribune-flare strong {display:block;font-size:3.8cqw;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){
+  #tribune-flare:not([hidden]) {animation:flare-entry .32s ease-out}
+}
+@keyframes flare-entry {from{opacity:0;transform:translateY(1.4cqw)}to{opacity:1;transform:translateY(0)}}
 #gift-menu {margin:0 0 1.9cqw;padding:1.3cqw 2cqw;background:#193c36;color:#fff4d6;border:.35cqw solid #9bbda1;border-radius:1.6cqw}
 #gift-menu {display:grid;grid-template-columns:repeat(8,1fr);justify-items:center;align-items:center;gap:.4cqw;padding:.8cqw 1.6cqw}
 #gift-guide{grid-column:1/-1;justify-self:stretch;text-align:center;font:700 3cqw/1.25 "Segoe UI",sans-serif;color:#fff2cc;border-top:1px solid #53796d;padding-top:.5cqw}

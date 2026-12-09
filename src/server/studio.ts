@@ -19,6 +19,7 @@ export class Studio {
   private totals = new Map<string,GiftRow>()
   private giftIds = new Set<string>()
   private stormAt = 0
+  private flare?:StudioState['flare']
 
   constructor(private clock:()=>number = Date.now) {}
 
@@ -34,6 +35,12 @@ export class Studio {
   }
   act(input: Action) {
     this.advance()
+    if(input.action==='flare'){
+      const now=this.clock()
+      if(this.flare && now<this.flare.until)return 'La bengala anterior sigue al aire.'
+      this.flare={alias:input.alias,team:input.team,until:now+4500}
+      return 'Bengala al aire para '+input.alias+'.'
+    }
     if(input.action==='music-on'||input.action==='music-off'){
       this.musicEnabled=input.action==='music-on'
       return this.musicEnabled?'Música activada.':'Música apagada.'
@@ -83,7 +90,7 @@ export class Studio {
   gifts() { return [...this.totals.values()].reverse() }
   snapshot():StudioState {
     this.advance()
-    return {musicEnabled:this.musicEnabled,hitsEnabled:this.hitsEnabled,aliasesHidden:this.aliasesHidden,effectsEnabled:this.effectsEnabled,session:this.session,comment:this.comment,muted:this.muted,queued:this.queue.length,
+    return {flare:this.flare && this.clock()<this.flare.until?this.flare:undefined,musicEnabled:this.musicEnabled,hitsEnabled:this.hitsEnabled,aliasesHidden:this.aliasesHidden,effectsEnabled:this.effectsEnabled,session:this.session,comment:this.comment,muted:this.muted,queued:this.queue.length,
       gifts:this.gifts().slice(0,3),storm:this.giftIds.size,stormAt:this.stormAt}
   }
 }

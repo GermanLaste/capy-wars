@@ -77,3 +77,12 @@ Ejecutá `npm run build` y luego `node scripts/simular-live.mjs`. El guion prepa
 Durante el aviso de un jefe, su vida se ajusta si se inscriben más personas. Con 50 participantes, cada lateral muestra hasta 12 nicks y los rota cada cuatro segundos. Un personaje conserva su alias en la próxima ronda de la sesión, incluso si reservó el otro bando. La guía de regalos muestra los tres mayores aportes confirmados. Al cerrar una racha de tres o más aparece un agradecimiento al nick. El regalo de orden se registra como voto simulado en el historial de la sesión.
 
 Para guardar también el video de la arena, instalá el grabador con `node node_modules/playwright-core/cli.js install ffmpeg` y ejecutá la prueba con la variable de entorno `CAPY_VIDEO=1`. Las pistas originales están en `assets/arcade/`. TikTok aplica su política de propiedad intelectual también en LIVE. [Política de TikTok](https://t.tiktok.com/legal/page/global/copyright-policy/en)
+
+## Primera emisión manual
+
+1. Ejecutá `npm run manual` y abrí la [cabina en el puerto 3025](http://127.0.0.1:3025/admin). La primera ronda queda pausada en preparación hasta que pulses **Reanudar ronda**.
+2. Agregá una fuente de navegador de 1080 × 1920 en OBS y habilitá el audio de la fuente. Desde otro teléfono comprobá el marcador y los comandos con la interfaz social encima. [Fuente de la arena](http://127.0.0.1:3025/overlay?emision=manual&radio=1)
+3. Cargá alias y comandos del chat. Las dos ventanas de 15 segundos aceptan `!guardia`, `!atajo` e `!impulso`. En Radio Terma verificá el apoyo en el LIVE, copiá el nick, elegí su tribuna y pulsá **Lanzar bengala**. El reconocimiento dura 4,5 segundos y aparece en el registro local.
+4. Si querés mostrar el cierre, pulsá **Mostrar mejor jugada · 3 s**. Aparece al comienzo del resultado si hubo un cambio de líder, la caída de un jefe o una orden aplicada. La repetición se retira sola y comparte el reloj de la revancha. **Volver a la cancha** permite retirarla antes.
+
+Probá la cabina con una cuenta habilitada y un anfitrión presente. El botón de envío en OBS depende de la configuración de emisión de tu cuenta. La cabina registra chat y agradecimientos cargados por el operador.
