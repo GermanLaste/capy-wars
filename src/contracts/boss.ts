@@ -3,10 +3,10 @@ import type { Pair,Team } from './arena'
 export const bossKinds=['croc','shark','jelly','whale'] as const
 export type BossKind=typeof bossKinds[number]
 export const bosses={
-  croc:{name:'Cocodrilo',ability:'Coletazo',color:0xf6b848,damage:2},
-  shark:{name:'Tiburón',ability:'Embestida',color:0xff765a,damage:3},
-  jelly:{name:'Medusa',ability:'Descarga triple',color:0xd693ff,damage:2},
-  whale:{name:'Ballena',ability:'Onda de marea',color:0x62e7ef,damage:3}
+  croc:{name:'Cocodrilo',ability:'Coletazo',color:0xf6b848,damage:1},
+  shark:{name:'Tiburón',ability:'Embestida',color:0xff765a,damage:2},
+  jelly:{name:'Medusa',ability:'Descarga triple',color:0xd693ff,damage:1},
+  whale:{name:'Ballena',ability:'Onda de marea',color:0x62e7ef,damage:2}
 } as const
 export type Zone={shape:'circle'|'lane'|'ring',x:number,y:number,rx:number,ry:number,inner?:number}
 export type BossState={

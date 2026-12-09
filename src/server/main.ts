@@ -54,7 +54,11 @@ function settle() {
     profiles.settle(broadcastId,round.roundId,round.eligible().map(a=>a.id))
     support.finish(broadcastId+'/'+round.roundId,{round:round.roundId,run:broadcastId,winner:round.winner,exhibition:round.exhibition,
       score:round.score,oranges:round.oranges,cheers:round.cheers,participants:[...round.actors.values()].filter(u=>!u.npc).map(u=>({alias:u.alias,team:u.team})),
-      scene,event:round.eventType,croc:round.croc,orders:round.orderHistory,xp:round.eligible().map(a=>({alias:a.alias,awarded:awardXP}))})
+      scene,event:round.eventType,croc:round.croc,
+      boss:round.boss && {kind:round.boss.kind,phase:round.boss.phase,hp:round.boss.hp,maxHp:round.boss.maxHp,
+        duration:round.boss.finishedAt===undefined?undefined:round.boss.finishedAt-round.boss.start,
+        damageBy:round.boss.damageBy,hitUnits:round.boss.hitUnits},
+      orders:round.orderHistory,xp:round.eligible().map(a=>({alias:a.alias,awarded:awardXP}))})
     round.showAwards()
     settled = round.roundId
     round.progressMessage = profiles.warning

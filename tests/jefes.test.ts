@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest'
 import {Round} from '../src/game/round'
-import {bossKinds,inZone,type BossKind} from '../src/contracts/boss'
-import {center} from '../src/contracts/arena'
+import {bosses,bossKinds,inZone,type BossKind} from '../src/contracts/boss'
+import {center,roleHealth} from '../src/contracts/arena'
 
 function invasion(kind:BossKind){
   const round=new Round()
@@ -14,6 +14,7 @@ function invasion(kind:BossKind){
 describe('Jefes del islote',()=>{
   it.each(bossKinds)('%s recibe golpes automáticos y daña los dos bandos sin chat',kind=>{
     const r=invasion(kind), original=r.snapshot().boss!
+    expect(bosses[kind].damage).toBeLessThan(roleHealth.runner)
     expect(original.zones.length).toBeGreaterThan(0)
     r.paused=true
     for(let i=0;i<30;i++)r.tick()
@@ -40,7 +41,7 @@ describe('Jefes del islote',()=>{
     while(r.time+0.051<r.boss!.impact)r.tick()
     expect(hit.health).toBe(5)
     r.tick()
-    expect(hit.health).toBe(2);expect(safe.health).toBe(5)
+    expect(hit.health).toBe(3);expect(safe.health).toBe(5)
   })
   it('alcanzar la meta del salpicón otorga Guardia y la criatura sigue luchando',()=>{
     const r=invasion('shark'),hp=r.boss!.hp

@@ -9,9 +9,15 @@
 
 El juego está pensado para TikTok LIVE. La versión jugable corre en tu PC e incluye un panel para simular el chat, las rachas de Regalos y una multitud de 50 espectadores. La conexión con una cuenta real queda para el piloto. [Estado del proyecto](docs/ESTADO.md)
 
+## Cambios en v0.7.2
+
+- Los jefes hacen 1 PV menos de daño por impacto. Cocodrilo y medusa hacen 1 PV, y tiburón y ballena hacen 2 PV. La vida mínima de cada jefe es de 35 PV.
+- **Descargar sesión JSON** incluye el resultado de la invasión. Guarda la especie, el desenlace, los PV finales y máximos, la duración y el aporte de cada bando.
+- En 96 invasiones 5 contra 5 por versión, las bajas por impactos de los jefes bajaron de 779 a 413. [Medición y reproducción](docs/INVASIONES_Y_ADQUISICION.md)
+
 ## Jugá tu primera ronda
 
-Versión **0.7.1** probada en Windows con Node.js 22.23.4 y npm. Desde la raíz del repositorio, ejecutá:
+Versión **0.7.2** probada en Windows con Node.js 22.23.4 y npm. Desde la raíz del repositorio, ejecutá:
 
 ```sh
 npm ci

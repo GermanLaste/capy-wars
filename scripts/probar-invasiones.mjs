@@ -51,6 +51,16 @@ try{
     await panel.locator('#boss-kind').selectOption(kind);await panel.locator('#boss-start').click()
     await arena.locator('#boss-name').getByText(new RegExp(name)).waitFor()
     await arena.locator('#boss-skill').getByText(/AVISO/).waitFor()
+    if(kind==='shark'){
+      await panel.locator('#pause').click()
+      await arena.locator('#notice-title').getByText('Ronda en pausa',{exact:true}).waitFor()
+      const meter=arena.locator('#shared-meter')
+      const hp=await meter.getAttribute('value')
+      await arena.reload()
+      await arena.locator('#notice-title').getByText('Ronda en pausa',{exact:true}).waitFor()
+      assert.equal(await meter.getAttribute('value'),hp)
+      await panel.locator('#pause').click()
+    }
     await arena.screenshot({path:dir+'/'+kind+'.png'})
     await arena.locator('#boss-skill').getByText(/IMPACTO/).waitFor()
     await arena.locator('#boss-status').waitFor({state:'hidden',timeout:22000})
@@ -59,6 +69,13 @@ try{
     for(const team of ['capi','ganso']){assert(boss.damageBy[team]>0);assert(boss.hitUnits[team]>0)}
     results[kind]={seconds:boss.finishedAt-boss.start,damage:boss.damageBy,hits:boss.hitUnits}
   }
+  await panel.locator('#rehearse').click()
+  await panel.locator('#feedback').getByText(/XP guardada/).waitFor()
+  const settled=Object.values((await ledger()).rounds).at(-1)
+  assert.equal(settled.boss.kind,'whale')
+  assert.equal(settled.boss.phase,'defeated')
+  assert.equal(settled.boss.hp,0)
+  assert.deepEqual(settled.boss.hitUnits,results.whale.hits)
   assert.deepEqual(errors,[])
   await writeFile(dir+'/resultado.json',JSON.stringify({grants,duplicates:data.duplicates,results,errors},null,2))
   console.log(results)

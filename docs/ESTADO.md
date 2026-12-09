@@ -1,19 +1,11 @@
 # Estado de trabajo
 
-**8 de diciembre de 2026 · Parche v0.7.1.** En la sesión libre se acreditaron dos banderas a Gansos desde un alias sin personaje, con el equipo elegido en el panel. Al inscribir ese alias en Capibaras, la siguiente racha fue para Capibaras. Repetir el cierre registró un duplicado.
+**9 de diciembre de 2026 · Parche v0.7.2.** Cocodrilo y medusa hacen 1 PV de daño por impacto. Tiburón y ballena hacen 2. La vida mínima de 35 PV conserva la retirada con solo los dos NPC. El JSON de sesión guarda la especie, el resultado, los PV, la duración y los aportes de la invasión junto al registro de salpicones.
 
-En el 5/5 de semilla 571, sin chat ni regalos, todos los jefes hirieron unidades de ambos bandos y recibieron daño de ambos. El cocodrilo cayó en 15 s, el tiburón en 14 s, la medusa en 15 s y la ballena en 17 s. El panel permite elegirlos desde Dirección de cancha. Se probaron las cuatro invasiones y los recibos en Edge vertical, además de 80 pruebas de reglas. Para reproducirlo, compilá y ejecutá `node scripts/probar-invasiones.mjs`. Las capturas y el JSON quedan en `artifacts/visual/invasiones/`.
-
-**Referencia publicada de Guerra de regalos.** El panel ofrece un 5/5 con ocho regalos que afectan velocidad, daño, curación, puntos o naranjas. La guía repasa los ocho poderes en 40 segundos. Los comandos recibidos aparecen agrupados en tipografía pixelada. Los poderes de la celebración quedan para la revancha. [Prompt ejecutado](PROMPT_GUERRA_DE_REGALOS.md) · [Reglas](../CAPY_WARS_MASTER.md#guerra-de-regalos) · [Controles](GUIA_RAPIDA.md#guerra-de-regalos)
-
-**Prueba de campo.** Desde el panel en Edge con la arena a 360 × 640, la semilla 571 dio 24–31 sin regalos y 34–31 con cinco banderas para Capibaras. Se confirmó un parcial, un cierre y una repetición. Se exportó una sola aplicación de diez puntos y un duplicado. El navegador mostró las ocho reglas distintas y `!capi ×4` con cuatro mensajes, sin errores de página. Pasaron 73 pruebas, la compilación, el control de 20 recursos, el diagnóstico local y el recorrido visual. Vite mantiene el aviso de tamaño del paquete de Phaser. [Captura](img/guerra-de-regalos.png) · [Datos del ensayo](resultado-poderes-07.json)
-
-El ensayo anterior en OBS mostró los ocho festejos sobre el mapa, la música de 140 BPM, el relato y el sonido de baja a 720 × 1280. En la modalidad de reconocimiento se repitió el 31–24 de Gansos con cero votos. La verificación del nuevo modo con poderes se hizo en Edge. [Historial de pruebas de arena y OBS](HISTORIAL_ENSAYOS.md)
+Se compararon 480 invasiones por versión usando las mismas semillas, alias y bandos. En 5 contra 5 hubo 413 bajas por impacto del jefe después del ajuste frente a 779 antes. En Edge vertical se verificaron los cuatro jefes, los regalos por bando, la deduplicación del cierre, la pausa, la recarga durante una invasión y la exportación de su resultado. Pasaron 80 pruebas, el build, los 23 recursos y el diagnóstico. [Prompt ejecutado](PROMPT_BALANCE_Y_PILOTO.md) · [Balance y experimentos con creadores](INVASIONES_Y_ADQUISICION.md)
 
 ## Próximo paso
 
-En la cabina, repetir **Probar invasión** en OBS con la interfaz del LIVE superpuesta y confirmar que se reconocen el carril del tiburón y el hueco central de la ballena en un teléfono.
+Probar en OBS el aviso del carril del tiburón y el centro seguro de la ballena con un teléfono. Grabar una jugada de 12 segundos y el cierre de control. Hacer una primera sesión guiada con un anfitrión y registrar tiempo de preparación, dudas y si agenda una segunda prueba. [Guía de la cabina](GUIA_RAPIDA.md)
 
-Desde la cuenta del anfitrión, comprobar el acceso para emitir desde esta PC y la disponibilidad de Regalos. Hacer un piloto manual con 20 comandos del chat y comprobar en un segundo teléfono la lectura del HUD con la interfaz social superpuesta. Para automatizar poderes, obtener acceso a la integración de juegos interactivos y muestras autorizadas de un regalo sencillo y una racha. Implementar el adaptador, probar la reconexión y conciliar una partida contra los eventos reales. [Registro de juegos interactivos de TikTok](https://cp-game.tiktok.com/interactive-game-registration) · [Ayuda sobre Regalos](https://support.tiktok.com/es/live-gifts-wallet/gifts/gifts)
-
-Quedan abiertos el análisis de las ventanas por debajo de 30 FPS en el ensayo de dos horas y el piloto comercial de seis sesiones. La regresión corta de poderes verifica causalidad e idempotencia. [Diseño del piloto](PILOTO_LIVE.md)
+La conexión con chat y regalos reales sigue pendiente de validar con la cuenta anfitriona. [Plan de piloto](PILOTO_LIVE.md) · [Historial de ensayos en OBS](HISTORIAL_ENSAYOS.md)
