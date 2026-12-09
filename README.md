@@ -9,16 +9,16 @@
 
 El juego está pensado para TikTok LIVE. La versión jugable corre en tu PC e incluye un panel para simular el chat, las rachas de Regalos y una multitud de 50 espectadores. La conexión con una cuenta real queda para el piloto. [Estado del proyecto](docs/ESTADO.md)
 
-## Cambios en v0.7.3
+## Cambios en v0.7.4
 
-- **Nicks en la revancha.** Cada personaje conserva su nick dentro de la sesión, incluso si cambia de bando. Con más de 16 unidades, la arena rota hasta tres nombres por equipo cada cuatro segundos y los acomoda para evitar superposiciones.
-- **Vida de los jefes.** Los PV máximos aumentan cuando entran jugadores durante el aviso y quedan fijos al empezar la pelea. Con dos NPC y 50 participantes, el jefe empieza con 322 PV.
-- **Ranking y agradecimientos.** La tribuna muestra los tres mayores aportes confirmados de la sesión. Al cerrar una racha de tres regalos o más, aparece un agradecimiento al nick durante cinco segundos. Los reenvíos del mismo cierre conservan el total.
-- **Música original.** Muelle acompaña la cancha y Marea entra durante el aviso y la pelea del jefe. El volumen de fondo baja durante el relato y la música se detiene en pausa. [Reproducir el ensayo de 50 espectadores](docs/GUIA_RAPIDA.md#simular-un-live-con-50-espectadores)
+- **Votaciones de 15 segundos.** Del segundo 20 al 35 se vota por chat. Del 72 al 87 se confirma un regalo de orden simulado para Guardia, Atajo o Impulso. Cuenta un voto por participante en cada ventana.
+- **Hasta 12 nicks por bando.** En salas con más de 16 unidades se muestran dos columnas con hasta 24 nicks simultáneos, que rotan cada cuatro segundos. El nick se conserva en la revancha.
+- **Tarjeta de resultado.** Muestra la orden elegida por cada equipo y el recuento frente a la segunda opción. Indica cuántos aliados recibieron el efecto, cuánta fruta faltó o si la orden se guardó por falta de objetivos.
+- En OBS se probaron ambas ventanas con 50 jugadores. Se vieron los 50 nicks a lo largo de la rotación y seis regalos de orden válidos. [Reproducir el ensayo](docs/GUIA_RAPIDA.md#simular-un-live-con-50-espectadores)
 
 ## Jugá tu primera ronda
 
-Versión **0.7.3** probada en Windows con Node.js 22.23.4 y npm. Desde la raíz del repositorio, ejecutá:
+Versión **0.7.4** probada en Windows con Node.js 22.23.4 y npm. Desde la raíz del repositorio, ejecutá:
 
 ```sh
 npm ci
@@ -42,7 +42,7 @@ El primer arranque genera el arte y compila el juego. Mantené la terminal abier
 | `!capi` · `!ganso` | Tu alias entra con el equipo elegido. El primer comando fija tu bando por esa ronda. |
 | 🍊 Lluvia de naranjas | La rotación empieza con fruta a ambos lados. Cada tres entregas, tu base carga una orden. |
 | Invasión · `!salpicar` | Las tropas pelean contra el cocodrilo, tiburón, medusa o ballena. El chat suma daño y compite por Guardia. Podés ensayar cada jefe desde Dirección de cancha. |
-| `!guardia` · `!atajo` · `!impulso` | Votá por tu equipo en los segundos 20–26 o 72–78 de disputa. La opción ganadora consume la orden de tu base. |
+| Votaciones de 15 s | Del segundo 20 al 35 se vota por chat con `!guardia`, `!atajo` o `!impulso`. Del 72 al 87, confirmá un regalo de orden simulado en la cabina. La tarjeta muestra quién ganó y si se activó la orden. |
 | Gajo a la deriva | En el tercer evento, el aro cambia de lado durante 12 segundos. Solo el aro activo da puntos. |
 | `!alentar` | Una ovación gratuita por persona y ronda para la tribuna de su equipo. |
 | Racha simulada | La cabina ofrece ocho emojis. En Guerra de regalos, cada unidad confirmada aplica su poder una vez. En las escenas de reconocimiento, el equipo recibe un festejo visual. |

@@ -1,5 +1,19 @@
 # Balance de invasiones y adquisición
 
+## Preparación para salir al aire
+
+**Primera emisión.** Probar 20 minutos de chat supervisado desde una cuenta habilitada. Antes, comprobar desde un segundo teléfono que se lean el marcador, el próximo comando y la tarjeta de órdenes con los comentarios y botones de TikTok superpuestos. Preparar una opción de cabina que permita votar por chat en ambas ventanas cuando el operador use el modo manual. Medir espectadores que mandan su primer comando, jugadores que participan en la revancha y minutos de moderación.
+
+**Primer regalo conectado.** Confirmar que la cuenta pueda recibir Regalos y que disponga de una integración autorizada. Probar una equivalencia con una racha real y su reenvío. Conciliar las unidades confirmadas con el efecto mostrado y probar una desconexión durante el cierre. El juego necesita un indicador de conexión para el operador y volver al chat si la fuente falla. [Registro de TikTok LIVE Interactive Games](https://cp-game.tiktok.com/interactive-game-registration) · [Ayuda de TikTok LIVE](https://support.tiktok.com/en/live-gifts-wallet/tiktok-live/issues-with-tiktok-live)
+
+| Qué ensayar | Qué vería el público | Qué medir |
+|---|---|---|
+| **Bengala de tribuna** | Un regalo reconocido muestra por pocos segundos los colores del bando y el nick sobre el agua. | Si quienes recién llegaron entienden el efecto, cuánto tarda en verse y cuántas personas distintas apoyan por sesión. |
+| **Bandera de rescate** | Si la integración autoriza efectos jugables, una bandera activa un escudo breve para tres aliados. Un aviso muestra a quiénes cubrió. El efecto tiene un tope por ronda. | Impacto en remontadas y en cuántos participantes de cada equipo vuelven a jugar. Probar primero con regalos simulados contra la misma semilla. |
+| **La jugada de tu hinchada** | Al cierre aparece un recorte breve del rescate, con el marcador y el nick si la persona eligió mostrarlo. El conductor anuncia la revancha. | Retorno en la siguiente ronda y tiempo de operación para producir el recorte. |
+
+En la primera emisión usá una sola llamada gratuita a la acción, por ejemplo «Escribí !capi o !ganso». La música original y un anfitrión presente ayudan a que se entienda el tono aun si llega alguien a mitad de la pelea. La claridad y la reacción a cada apoyo se prueban con público antes de ampliar el catálogo. [Código de conducta para creadores de TikTok](https://support.tiktok.com/en/safety-hc/account-and-user-safety/Creator-code-of-conduct)
+
 ## Comparación de balance
 
 El 9 de diciembre de 2026 se probaron 480 invasiones por versión. Cada configuración usa 24 semillas consecutivas desde 571 y los cuatro jefes, con los mismos alias y dos NPC. Los lados se invierten en el ensayo desigual. Las bajas se cuentan en el tick del impacto del jefe cuando empieza una nueva reaparición. La métrica comprende bajas repetidas de la misma unidad. No hubo votos, salpicones ni regalos en la medición.

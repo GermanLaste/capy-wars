@@ -5,6 +5,8 @@ import { renderProgram } from './programa'
 import {bossKinds,bosses,type BossKind} from '../contracts/boss'
 import {drawBossAttack} from './boss'
 import {placeUnitLabel} from './unit-labels'
+import {renderOrders} from './orders'
+import {renderRosters} from './rosters'
 import { drawGift } from './regalos-mapa'
 import { renderStudio, disconnectStudio, manualBroadcast } from './studio'
 import { center, teams, orders, names, roleHealth, type Snapshot, type Unit } from '../contracts/arena'
@@ -56,9 +58,9 @@ function announcement(s: Snapshot) {
   } else if (['escaped','tied'].includes(s.croc.phase) && s.croc.seconds>0) {
     kind='croc'; icon='croc'; title=enemy+' se retiró'
     caption=s.croc.phase==='tied' ? 'EMPATE DE SALPICONES' : 'TIEMPO AGOTADO'
-  } else if (s.tactics.open) {
+  } else if (s.tactics.open && !s.tactics.ballot) {
     kind='vote'; title='!guardia · !atajo · !impulso'; caption='VOTÁ POR TU EQUIPO · '+s.tactics.seconds+' S'
-  } else if (s.tactics.resultUntil>s.time) {
+  } else if (s.tactics.resultUntil>s.time && !s.tactics.outcome) {
     kind='order'; title=theme.capi.short+' · '+s.tactics.result.capi; caption=names.ganso.toUpperCase()+' · '+s.tactics.result.ganso.toUpperCase()
   } else if (welcome && welcome.until > s.time) {
     kind = 'entry'; icon = welcome.unit.team; caption = 'ENTRÓ A ' + names[welcome.unit.team].toUpperCase()
@@ -258,12 +260,7 @@ class Pond extends Phaser.Scene {
       seat.image.y=seat.restY-(cheering ? Math.max(0,Math.sin(s.time*5+index)) * 2.3 : 0)
     }
     const newest = s.units.filter(u => !u.npc && !u.id.startsWith('sim:')).slice(-3).map(u => u.id)
-    const captionOrder=teams.flatMap(team=>{
-      const members=s.units.filter(u=>!u.npc && u.team===team && (u.downUntil<=s.time || s.phase==='celebrar'))
-      if(!dense)return members
-      const start=members.length ? Math.floor(s.time/4)*3%members.length : 0
-      return [...members.slice(start),...members.slice(0,start)].slice(0,3)
-    })
+    const captionOrder=dense?[]:s.units.filter(u=>!u.npc && (u.downUntil<=s.time || s.phase==='celebrar'))
     const captionAnchors=new Map<string,{figure:Figure,x:number,y:number}>()
     for (const u of s.units) {
       let f = this.figures.get(u.id)
@@ -336,7 +333,7 @@ class Pond extends Phaser.Scene {
       if(label.x!==x || label.y!==y)this.ink.lineStyle(1,colors[unit.team],.7)
         .lineBetween(x,y+1,label.x,label.y+(label.y>y?-label.height:0))
     }
-    find('scene').dataset.names=String(placed.length-obstacleCount)
+    find('scene').dataset.names=String(dense?find('arena-rosters').querySelectorAll('li').length:placed.length-obstacleCount)
     find('scene').dataset.units = String(this.figures.size)
   }
 }
@@ -347,6 +344,8 @@ new Phaser.Game({ type: Phaser.CANVAS, width:360,height:640,parent:'scene',backg
 let lastLeader:Unit['team']|null=null, leadUntil=0
 connect(s => {
   renderStudio(s.studio,s.paused,s.support,s)
+  renderOrders(s)
+  renderRosters(s)
   renderProgram(s,manualBroadcast)
   const previous = latest
   const samePlay=previous?.roundId===s.roundId && previous.studio?.session===s.studio?.session &&
@@ -438,5 +437,5 @@ connect(s => {
   announcement(s)
 },status => {
   set('mode',status ? (manualBroadcast?'PARTIDA LOCAL · CHAT MANUAL':'MODO PRUEBA') : 'RECONECTANDO')
-  if (!status) { latest = undefined; welcome = undefined; disconnectStudio(); renderProgram() }
+  if (!status) { latest = undefined; welcome = undefined; disconnectStudio(); renderProgram();renderOrders();renderRosters() }
 })

@@ -1,11 +1,13 @@
 import { z } from 'zod'
-import { commandSchema } from './arena'
+import { commandSchema, orders } from './arena'
 import { giftFields } from './support'
 
 const alias = commandSchema.shape.alias
 export const studioAction = z.discriminatedUnion('action',[
   z.object({action:z.literal('read'),alias,text:z.string().trim().min(1).max(100)}),
   z.object({action:z.literal('gift'),alias,...giftFields}).strict(),
+  z.object({action:z.literal('order-gift'),alias,participant:giftFields.participant,eventId:giftFields.eventId,
+    stage:giftFields.stage,order:z.enum(orders),roundId:z.number().int().positive()}).strict(),
   z.object({action:z.enum(['skip','clear','mute','unmute','effects-on','effects-off','aliases-on','aliases-off','music-on','music-off','hits-on','hits-off'])})
 ])
 export type GiftRow = {alias:string,count:number}

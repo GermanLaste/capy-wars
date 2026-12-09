@@ -34,7 +34,7 @@ const dispatch=async (route,body,expected=200)=>{
   return result
 }
 const until=async (condition,label)=>{
-  const end=performance.now()+20000
+  const end=performance.now()+30000
   while(!condition()){
     if(performance.now()>end)throw Error('Tiempo agotado: '+label+' · ronda '+state?.roundId+' · '+state?.time)
     await delay(40)
@@ -77,8 +77,9 @@ try{
   await arena.locator('#host-rail.talking').waitFor()
   await until(()=>sounds.some(s=>s.startsWith('muelle-')),'audio normal')
   await playing('muelle')
-  await dispatch('ensayo',{scene:'jefes',boss:'croc'})
-  await arena.locator('#boss-name').getByText(/Cocodrilo/).waitFor()
+  const previousSession=state.studio.session
+  await dispatch('ensayo',{scene:'jefes',boss:'croc',earlyVote:true})
+  await until(()=>state.pilot==='jefes'&&state.studio.session!==previousSession,'escena de jefes')
   const wave=Array.from({length:40},(_,i)=>['Tribuna '+(i+1),i%2?'!ganso':'!capi'])
   for(let i=0;i<wave.length;i+=8)await Promise.all(wave.slice(i,i+8).map(([alias,team])=>command(alias,team)))
   await until(()=>state.units.filter(u=>!u.npc).length===50,'50 espectadores')
@@ -87,9 +88,14 @@ try{
   await arena.locator('#chat-bursts').getByText(/!capi ×/).waitFor()
   assert.equal((await command('Capi 1','!ganso')).status,'existing')
   await dispatch('command',{alias:'Capi 1',command:'!inventado'},400)
+  await until(()=>state.tactics.open&&state.tactics.ballot==='chat','votación por chat')
+  assert.equal((await command('Capi 1','!guardia')).status,'voted')
+  assert.equal((await command('Ganso 1','!impulso')).status,'voted')
+  await arena.locator('#order-title').getByText(/por chat/).waitFor()
+  await arena.screenshot({path:dir+'/00-voto-chat.png'})
+  await arena.locator('#boss-name').getByText(/Cocodrilo/).waitFor()
   await until(()=>state.boss?.phase==='active','invasión')
   assert.equal(state.boss.maxHp,322)
-  assert.equal((await command('Tribuna 1','!salpicar')).status,'late')
   assert.equal((await command('Capi 1','!salpicar')).status,'splashed')
   assert.equal((await command('Capi 1','!salpicar')).status,'existing')
   assert.equal((await command('Ganso 1','!salpicar')).status,'splashed')
@@ -97,8 +103,14 @@ try{
   await playing('marea')
   await arena.locator('#boss-skill').getByText(/IMPACTO/).waitFor()
   const labels=Number(await arena.locator('#scene').getAttribute('data-names'))
-  assert.ok(labels>0 && labels<=6)
+  assert.equal(labels,24)
   await arena.screenshot({path:dir+'/01-invasion.png'})
+  const seen=new Set()
+  for(let i=0;i<4;i++){
+    await at(177.5+i*4)
+    for(const alias of await arena.locator('#arena-rosters li').allTextContents())seen.add(alias)
+  }
+  assert.equal(seen.size,50)
   console.log('50 espectadores · invasión, comandos y música verificados.')
 
   await dispatch('studio',{action:'read',alias:'Tribuna 3',text:'¡Ese coletazo se sintió en todo el estanque!'})
@@ -132,18 +144,29 @@ try{
   await gift('Ganso 2','parade',2)
   await at(199)
   await gift('Capi 3','fireflies')
-  await until(()=>state.tactics.open,'ventana de votación')
-  for(const [alias,vote] of [['Capi 1','!guardia'],['Capi 2','!guardia'],['Tribuna 1','!impulso'],
-    ['Ganso 1','!atajo'],['Ganso 2','!atajo'],['Tribuna 2','!impulso']]){
-    assert.equal((await command(alias,vote)).status,'voted')
+  await until(()=>state.tactics.open && state.tactics.ballot==='gift','ventana de votación')
+  const ballotGift=(alias,order,eventId=randomUUID(),stage='final')=>
+    dispatch('studio',{action:'order-gift',alias,order,eventId,stage,roundId:state.roundId})
+  const voteId=randomUUID()
+  assert.equal((await ballotGift('Capi 1','guardia',randomUUID(),'partial')).status,'partial')
+  assert.equal((await command('Capi 1','!guardia')).status,'wrong-source')
+  assert.equal((await ballotGift('Capi 1','guardia',voteId)).status,'voted')
+  assert.equal((await ballotGift('Tribuna 1','impulso',voteId)).status,'duplicate')
+  for(const [alias,vote] of [['Capi 2','guardia'],['Tribuna 1','impulso'],
+    ['Ganso 1','atajo'],['Ganso 2','atajo'],['Tribuna 2','impulso']]){
+    assert.equal((await ballotGift(alias,vote)).status,'voted')
   }
-  assert.equal((await command('Capi 1','!impulso')).status,'existing')
-  await arena.locator('#notice-title').getByText(/!guardia/).waitFor()
+  assert.equal((await ballotGift('Capi 1','impulso')).status,'existing')
+  await arena.locator('#order-title').getByText(/regalos simulados/).waitFor()
   await arena.screenshot({path:dir+'/03-votacion.png'})
   await at(206)
   await gift('Ganso 3','comet',2)
   await at(213)
   await gift('Capi 4','confetti')
+  await at(217)
+  await arena.locator('#order-title').getByText('Resultado de la orden').waitFor()
+  await arena.locator('#order-rows').getByText(/Guardia ganó 2–1/).waitFor()
+  await arena.screenshot({path:dir+'/03-resultado-orden.png'})
   await at(220)
   await gift('Ganso 4','drum')
   console.log('Ocho regalos, racha repetida, ovaciones y votación comprobados.')
@@ -185,7 +208,7 @@ try{
   assert.equal(exportData.duplicates,2)
   assert.deepEqual(errors,[])
   const p95=Math.round([...latency].sort((a,b)=>a-b)[Math.ceil(latency.length*.95)-1])
-  const result={viewers:50,labels,aliasesPreserved:originalNames.length,requests:timeline.length,p95Ms:p95,closing,boss:round.boss,orders:round.orders,
+  const result={viewers:50,labels,rotatingAliases:seen.size,aliasesPreserved:originalNames.length,requests:timeline.length,p95Ms:p95,closing,boss:round.boss,orders:round.orders,
     grants,duplicates:exportData.duplicates,units:exportData.summary.units,music:[...new Set(sounds)],errors}
   await writeFile(dir+'/resultado.json',JSON.stringify(result,null,2))
   await writeFile(dir+'/eventos.json',JSON.stringify(timeline,null,2))

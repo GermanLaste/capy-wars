@@ -138,6 +138,15 @@ app.post('/api/studio', async (req,res) => {
       return res.code(503).send({text:support.warning||'No se pudo confirmar el regalo. Reintentá el mismo evento.'})
     }
   }
+  if(parsed.data.action==='order-gift'){
+    const {alias,participant,order,eventId,stage,roundId}=parsed.data
+    if(stage==='partial')return {status:'partial',text:'Regalo de orden pendiente de confirmar.'}
+    if(roundId!==round.roundId)return {status:'closed',text:'Ese regalo pertenece a una ronda anterior.'}
+    const id=identity(alias,participant)
+    const result=both(r=>r.vote(alias,order,id,eventId))
+    support.record({type:'order-gift',run:broadcastId,round:roundId,tick:round.ticks,participant:id,order,eventId,result:result.status})
+    return result
+  }
   if (round.paused && parsed.data.action==='read')
     return res.code(409).send({text:'Reanudá la ronda para simular eventos.'})
   return {text:studio.act(parsed.data)}
@@ -184,13 +193,14 @@ if (pilotEnabled) {
     app.get('/ensayo/'+effect+'.webm',async (_req,res)=>res.redirect('/media/tribuna/'+effect+'.webm'))
   }
   app.post('/api/ensayo',async (req,res)=>{
-    const parsed=z.object({scene:z.enum(['revancha','ola','bandera','orden','gajo','libre','programa','parejo','poderes','jefes']),boss:z.enum(bossKinds).optional()}).safeParse(req.body)
+    const parsed=z.object({scene:z.enum(['revancha','ola','bandera','orden','gajo','libre','programa','parejo','poderes','jefes']),
+      boss:z.enum(bossKinds).optional(),earlyVote:z.boolean().optional()}).safeParse(req.body)
     if (!parsed.success) return res.code(400).send({text:'Escena desconocida.'})
     if(parsed.data.scene==='gajo' && !settings.sliceEnabled)return res.code(409).send({text:'El gajo está apagado en la configuración.'})
     scene=parsed.data.scene
     broadcastId=randomUUID()
     support.close()
-    const seed=scene==='programa'?583:settings.seed
+    const seed=scene==='programa'?757:settings.seed
     support=new Support(sessionRoot,broadcastId,seed)
     profiles=new Profiles(resolve(profileRoot,broadcastId))
     round=new Round(id=>profiles.xp(id),seed)
@@ -215,8 +225,10 @@ if (pilotEnabled) {
       }
       addCrews()
       while(round.phase!=='celebrar'){
-        if(round.tactics.open && round.vote('Capi 1','impulso').status==='voted'){
-          support.record({type:'command',run:broadcastId,round:round.roundId,tick:round.ticks,alias:'Capi 1',command:'!impulso'})
+        if(round.tactics.open && settings.voteStarts.includes(round.elapsed/settings.tickHz)){
+          const eventId=round.tactics.ballot==='gift'?randomUUID():undefined
+          if(round.vote('Capi 1','impulso',undefined,eventId).status==='voted')
+            support.record({type:eventId?'order-gift':'command',run:broadcastId,round:round.roundId,tick:round.ticks,alias:'Capi 1',order:'impulso',eventId,command:eventId?undefined:'!impulso'})
         }
         program.replay.before(round);round.tick();program.after(round)
       }
@@ -230,7 +242,8 @@ if (pilotEnabled) {
       if(scene==='jefes'){
         while(round.roundId===1)round.tick()
         round.bossKind=parsed.data.boss??'croc'
-        while(round.time<(settings.preparation+settings.battle+settings.celebration)+settings.preparation+settings.crocAtBattleSecond-settings.crocWarning)round.tick()
+        const start=parsed.data.earlyVote?settings.voteStarts[0]-2:settings.crocAtBattleSecond-settings.crocWarning
+        while(round.elapsed<start*settings.tickHz || round.phase==='preparar')round.tick()
       }
     }else if(scene!=='libre'){
       addTeams()

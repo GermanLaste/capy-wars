@@ -29,6 +29,7 @@ function buttons(){
     control.disabled=(id==='repeat' && !lastGift) || !online || !token || busy || (requiresRunning && !!state?.paused)
   }
   el('votes').hidden=!state?.tactics.open
+  el('vote-source').textContent=state?.tactics.ballot==='gift'?'Confirmar regalo de voto simulado':'Votar por chat'
   for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-vote]'))) b.disabled=!online || !token || busy || !!state?.paused
   const splash = el('splash') as HTMLButtonElement
   const program=state?.program
@@ -119,7 +120,12 @@ input('alias').oninput=()=>{
 el('rehearse').onclick=()=>void send('rehearse',{alias:input('alias').value.trim(),command:input('cmd').value.trim().toLowerCase()})
 el('join').onsubmit=e=>{e.preventDefault();void send('command',{alias:input('alias').value.trim(), command:input('cmd').value.trim().toLowerCase()})}
 for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-vote]')))
-  b.onclick=()=>void send('command',{alias:input('alias').value.trim(),command:'!'+b.dataset.vote})
+  b.onclick=()=>{
+    const alias=input('alias').value.trim()
+    if(state?.tactics.ballot==='gift'){
+      void send('studio',{action:'order-gift',alias,order:b.dataset.vote,eventId:crypto.randomUUID(),roundId:state.roundId})
+    }else void send('command',{alias,command:'!'+b.dataset.vote})
+  }
 el('aliases').onclick=()=>void send('studio',{action:state?.studio?.aliasesHidden?'aliases-on':'aliases-off'})
 el('effects').onclick=()=>void send('studio',{action:state?.studio?.effectsEnabled?'effects-off':'effects-on'})
 el('splash').onclick=()=>void send('command',{alias:input('alias').value.trim(),command:'!salpicar'})

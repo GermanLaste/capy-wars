@@ -89,6 +89,7 @@ export class Round {
   }
   private firstJoin:Partial<Record<Team,number>> = {}
   private voters = new Set<string>()
+  private orderGiftIds = new Set<string>()
   private roster = new Set<string>()
   private rainAdvanced = false
   private crocScheduledAt = settings.crocAtBattleSecond
@@ -378,12 +379,16 @@ export class Round {
     if (order==='guardia') for (const a of targets) a.shield=hp[a.role]*settings.guardAbsorption
     return true
   }
-  vote(alias:string,order:Order,id=localIdentity(alias)) {
+  vote(alias:string,order:Order,id=localIdentity(alias),giftId?:string) {
     const actor=this.actors.get(id)
     if (this.paused || !this.tactics.open) return {status:'closed',text:'La votación está cerrada.'}
+    if((this.tactics.ballot==='gift')!==!!giftId)
+      return {status:'wrong-source',text:this.tactics.ballot==='gift'?'Esta ventana se vota con un regalo de orden.':'En esta ventana votás por chat.'}
     if (!actor || actor.npc) return {status:'unjoined',text:'Entrá a un bando para votar.'}
+    if(giftId && this.orderGiftIds.has(giftId))return {status:'duplicate',text:'Regalo de voto repetido.'}
     if (this.voters.has(id)) return {status:'existing',text:'Tu voto ya está registrado.'}
     this.voters.add(id)
+    if(giftId)this.orderGiftIds.add(giftId)
     this.tactics.votes[actor.team][order]++
     return {status:'voted',text:'Votaste '+order+' para '+names[actor.team]+'.'}
   }
@@ -396,6 +401,8 @@ export class Round {
     for (const start of settings.voteStarts) {
       if (seconds===start) {
         this.tactics.open=true
+        this.tactics.ballot=start===settings.voteStarts[0]?'chat':'gift'
+        this.tactics.outcome={}
         this.voters.clear()
         this.tactics.votes={capi:ballot(),ganso:ballot()}
         this.note('¡Votá la orden de tu bando!')
@@ -406,16 +413,23 @@ export class Round {
       this.tactics.open=false
       this.tactics.seconds=0
       this.tactics.resultUntil=this.time+settings.effectSeconds
+      const outcome:NonNullable<typeof this.tactics.outcome>={}
+      this.tactics.outcome=outcome
       for (const team of teams) {
         const votes=this.tactics.votes[team]
         const order=orders.reduce((best,next)=>votes[next]>votes[best] ? next : best)
         let result='Sin votos'
         if (votes[order]) {
+          const runnerUp=Math.max(...orders.filter(other=>other!==order).map(other=>votes[other]))
+          const detail={order,votes:votes[order],runnerUp,tied:runnerUp===votes[order],affected:0,
+            missing:undefined as number|undefined}
+          outcome[team]=detail
           result='Falta fruta'
           if (this.tactics.stock[team]) {
             this.tactics.stock[team]=0
             result=this.activate(team,order) ? order : 'Sin objetivo · orden guardada'
-          }
+            if(result===order)detail.affected=this.tactics.effects[team]?.ids.length??0
+          }else detail.missing=settings.fruitPerOrder-this.oranges[team]%settings.fruitPerOrder
         }
         this.orderHistory.push({window:start,team,votes:{...votes},result})
         this.tactics.result[team]=result

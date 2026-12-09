@@ -104,6 +104,23 @@ h1 b { color:#ffd15e }
 #notice[data-kind="evolution"] img { width:12cqw; height:12cqw; }
 .lower-hud {position:absolute;bottom:2%;left:4.2%;right:4.2%;display:grid;gap:2cqw;pointer-events:none}
 .lower-hud footer {position:static}
+#arena-rosters {position:absolute;top:37%;left:1.8%;right:1.8%;display:flex;justify-content:space-between;pointer-events:none}
+#arena-rosters ul {width:20%;list-style:none;margin:0;padding:0;display:grid;gap:.24cqw}
+#arena-rosters li {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  border-radius:.55cqw;padding:.16cqw .72cqw;color:#fff4d5;font:700 2.65cqw/1.1 "Segoe UI",sans-serif}
+#names-capi li {background:#683f25e8;border-left:.5cqw solid #ffc065}
+#names-ganso li {background:#184f58ed;border-right:.5cqw solid #98e8dc;text-align:right}
+#field:has(#arena-rosters:not([hidden])) #chat-bursts {top:29%;z-index:2}
+#field:has(#boss-status:not([hidden])):has(#arena-rosters:not([hidden])) #chat-bursts {top:19%}
+#order-card {position:absolute;top:60%;left:8%;right:8%;z-index:2;
+  background:#fff4ce;color:#203d36;border:.55cqw solid #203d36;border-radius:1.5cqw;padding:1cqw 1.7cqw;
+  box-shadow:0 .6cqw #203d36;font:700 2.55cqw/1.2 "Segoe UI",sans-serif}
+#order-title {font-size:3.4cqw}
+#order-rows {list-style:none;padding:0;margin:.6cqw 0 0;display:grid;gap:.35cqw}
+#order-rows li {display:grid;grid-template-columns:12cqw 1fr;gap:.9cqw}
+#order-rows li b {color:#773e14}
+#order-rows li[data-team=ganso] b {color:#165d66}
+#order-card[hidden],#arena-rosters[hidden],#field:has(#order-card:not([hidden])) #notice {display:none}
 #gift-menu {margin:0 0 1.9cqw;padding:1.3cqw 2cqw;background:#193c36;color:#fff4d6;border:.35cqw solid #9bbda1;border-radius:1.6cqw}
 #gift-menu {display:grid;grid-template-columns:repeat(8,1fr);justify-items:center;align-items:center;gap:.4cqw;padding:.8cqw 1.6cqw}
 #gift-guide{grid-column:1/-1;justify-self:stretch;text-align:center;font:700 3cqw/1.25 "Segoe UI",sans-serif;color:#fff2cc;border-top:1px solid #53796d;padding-top:.5cqw}

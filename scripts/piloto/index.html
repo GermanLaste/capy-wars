@@ -30,17 +30,23 @@ function controls(){for(const b of document.querySelectorAll('button'))b.disable
 async function auth(){const r=await fetch('/api/session',{headers:{'x-capy-panel':'local'},cache:'no-store'});if(!r.ok)throw Error('El panel no pudo iniciar sesión.');token=(await r.json()).token;controls()}
 async function send(route,data){busy=true;controls();try{const r=await fetch('/api/'+route,{method:'POST',headers:{'content-type':'application/json','x-capy-session':token},body:JSON.stringify(data)});const result=await r.json();$('reply').textContent=result.text;if(!r.ok)throw Error(result.text)}catch(e){$('reply').textContent=e.message}finally{busy=false;controls()}}
 for(const b of document.querySelectorAll('[data-scene]'))b.onclick=()=>send('ensayo',{scene:b.dataset.scene});
-for(const b of document.querySelectorAll('[data-cmd]'))b.onclick=()=>send('command',{alias:$('alias').value.trim(),command:b.dataset.cmd});
+for(const b of document.querySelectorAll('[data-cmd]'))b.onclick=()=>{
+ const alias=$('alias').value.trim(),command=b.dataset.cmd;
+ if(command==='!guardia'&&state?.tactics?.ballot==='gift')
+  return send('studio',{action:'order-gift',alias,order:'guardia',eventId:crypto.randomUUID(),roundId:state.roundId});
+ return send('command',{alias,command});
+};
 $('pause').onclick=()=>send('control',{action:state?.paused?'resume':'pause'});
 function render(s){
  state=s;legacyEffects(s);
+ document.querySelector('[data-cmd="!guardia"]').textContent=s.tactics?.open&&s.tactics.ballot==='gift'?'🛡️ Regalo para Guardia':'!guardia';
  if(session!==s.studio.session){session=s.studio.session;scene=s.pilot;lastLog=''}
  const title=labels[scene]||'Ensayo en la arena';$('title').textContent=title;
  for(const b of document.querySelectorAll('[data-scene]'))b.setAttribute('aria-pressed',String(b.dataset.scene===scene));
  const result=s.croc.winner==='ganso'?'Los Gansos ganaron la Guardia.':s.croc.winner==='capi'?'Los Capibaras ganaron la Guardia.':'';
  const giftScene=scene==='ola'||scene==='bandera';
  let message='Escribí !capi o !ganso para entrar. El equipo con más presencia efectiva en el islote suma puntos.';
- if(scene==='orden')message=s.tactics.open?'Con Capi 1 podés votar !guardia. El bando ya tiene una orden en el depósito.':s.tactics.result.capi==='guardia'?'Los Capibaras gastaron una orden. El escudo marca a los aliados que recibieron Guardia.':'Se acerca la segunda votación. Usá Capi 1 para elegir la Guardia del equipo.';
+ if(scene==='orden')message=s.tactics.open?'Con Capi 1 podés confirmar el regalo de Guardia. El bando ya tiene una orden en el depósito.':s.tactics.result.capi==='guardia'?'Los Capibaras gastaron una orden. El escudo marca a los aliados que recibieron Guardia.':'Se acerca la segunda votación. Usá Capi 1 para elegir la Guardia del equipo.';
  if(scene==='gajo')message=s.slice?.phase==='active'?'El gajo es el único objetivo que suma. Mirá dónde se juntan los dos equipos.':s.slice?.phase==='finished'?'Terminó el traslado. El centro vuelve a dar puntos.':'Mirá la flecha. El objetivo va a cambiar de lugar.';
  if(scene==='revancha')message=s.roundId>1?'Empezó la siguiente ronda. Quienes reservaron equipo ya están en la arena.':s.phase==='celebrar'?'Mirá la contribución del equipo que perdió. Si elegís bando ahora, tu personaje entra en la siguiente ronda.':'Quedan pocos segundos. Mirá el marcador y cuánta fruta entregó cada equipo.';
  if(giftScene&&s.time<189){message=s.time<176?'Se acerca el cocodrilo. Los equipos ya están inscritos.':s.time<177?'El cocodrilo entró. Se abrió !salpicar.':s.time<179?(scene==='ola'?'Llegó una rosa de prueba. La ola aparece mientras el cocodrilo sigue en juego.':'Llegó la misma rosa de prueba. La bandera espera el resultado.'):(result+' '+(scene==='bandera'?'La bandera agradece después de la jugada.':'La ola ya terminó. Mirá quién ganó el evento.'))}

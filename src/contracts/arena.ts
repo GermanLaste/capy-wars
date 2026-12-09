@@ -13,11 +13,15 @@ export const arenaCommandSchema = commandSchema.extend({ participant:z.string().
 export const teams = ['capi','ganso'] as const
 export const orders = ['guardia','atajo','impulso'] as const
 export type Order = typeof orders[number]
+export const orderNames={guardia:'Guardia',atajo:'Atajo',impulso:'Impulso'}
+export const orderGiftIcons={guardia:'🛡️',atajo:'🐾',impulso:'💧'}
+export type OrderOutcome={order:Order, votes:number, runnerUp:number, affected:number, missing?:number, tied:boolean}
 export type Effect = { order:Order, until:number, ids:string[] }
 export type Tactics = {
   stock:Pair, overflow:Pair, open:boolean, seconds:number,
   votes:Record<Team,Record<Order,number>>, effects:Record<Team,Effect|null>,
-  result:Record<Team,string>, resultUntil:number
+  result:Record<Team,string>, resultUntil:number,
+  ballot?:'chat'|'gift', outcome?:Partial<Record<Team,OrderOutcome>>
 }
 export const emptyBallot=()=>({guardia:0,atajo:0,impulso:0})
 export const emptyTactics=():Tactics=>({

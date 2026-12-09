@@ -223,25 +223,30 @@ describe('Ronda del estanque',()=>{
     expect(r.vote('C0',order).status).toBe('voted')
     expect(r.vote('c0',order).status).toBe('existing')
     r.tactics.stock.capi=1
-    advance(r,6)
+    advance(r,config.voteDuration)
     const effect=r.tactics.effects.capi!
     expect(effect.order).toBe(order);expect(effect.ids).toHaveLength(3)
     expect(effect.ids.every(id=>r.actors.get(id)?.team==='capi')).toBe(true)
     if(order==='atajo')expect(effect.ids.every(id=>r.actors.get(id)?.role==='runner')).toBe(true)
     expect(r.tactics.stock.capi).toBe(0)
     expect(r.vote('C1',order).status).toBe('closed')
-    advance(r,46);expect(r.vote('C0',order).status).toBe('voted')
+    advance(r,52-config.voteDuration)
+    expect(r.vote('C0',order).status).toBe('wrong-source')
+    expect(r.vote('C0',order,undefined,'gift-1').status).toBe('voted')
+    expect(r.vote('C1',order,undefined,'gift-1').status).toBe('duplicate')
+    expect(r.vote('C0',order,undefined,'gift-2').status).toBe('existing')
     r.paused=true;advance(r,10);expect(r.vote('C1',order).status).toBe('closed')
-    expect(r.tactics.seconds).toBe(6)
+    expect(r.tactics.seconds).toBe(config.voteDuration)
   })
   it('prioriza Guardia en empate y devuelve una orden sin destinatarios',()=>{
     const r=new Round();r.join('A','capi');r.join('B','capi')
     advance(r,config.preparation+20)
     r.vote('A','impulso');r.vote('B','guardia')
     r.tactics.stock.capi=1;r.tactics.stock.ganso=1
-    for(const a of r.actors.values())a.downUntil=r.time+10
-    advance(r,6)
+    for(const a of r.actors.values())a.downUntil=r.time+config.voteDuration+1
+    advance(r,config.voteDuration)
     expect(r.tactics.result.capi).toContain('orden guardada')
+    expect(r.tactics.outcome?.capi).toMatchObject({order:'guardia',votes:1,runnerUp:1,tied:true,affected:0})
     expect(r.tactics.stock).toEqual({capi:1,ganso:1})
     expect(r.tactics.result.ganso).toBe('Sin votos')
   })
@@ -283,13 +288,13 @@ describe('Ronda del estanque',()=>{
   })
   it('una orden de Guardia absorbe el presupuesto una vez y se pierde al caer',()=>{
     const r=new Round(); r.join('Testigo','capi')
-    advance(r,config.preparation+25)
+    advance(r,config.preparation+config.voteStarts[0]+config.voteDuration-1)
     r.vote('Testigo','guardia'); r.tactics.stock.capi=1
     const capi=r.actors.get('npc:capi')!, ganso=r.actors.get('npc:ganso')!
     for(const a of [capi,ganso]){
       a.x=center.x;a.y=center.y;a.health=3;a.downUntil=0;a.marchAt=Infinity
     }
-    advance(r,1)
+    advance(r,2)
     expect(capi.health).toBe(2.75)
     expect(capi.shield).toBe(0)
     capi.health=.5

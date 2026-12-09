@@ -64,7 +64,10 @@ describe('Competencia de la tribuna',()=>{
   it('conserva el resultado oficial y los votos únicos de la portada',()=>{
     const {r,p,step}=setup(7,3),control=r.fork()
     while(r.phase!=='celebrar'){
-      if(r.tactics.open){r.vote('capi1','impulso','capi1');control.vote('capi1','impulso','capi1')}
+      if(r.tactics.open){
+        const gift=r.tactics.ballot==='gift'?'gift-vote':undefined
+        r.vote('capi1','impulso','capi1',gift);control.vote('capi1','impulso','capi1',gift)
+      }
       if(r.elapsed===82*settings.tickHz){r.join('Tarde','ganso');p.replay.branch?.join('Tarde','ganso');control.join('Tarde','ganso')}
       step();control.tick()
     }
